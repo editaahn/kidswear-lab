@@ -8,6 +8,7 @@
 - SSG.COM의 같은 품번·색상·90사이즈 상품 3건 가격 비교
 - 고정 상품의 일간 갱신·관측 이력 저장 기능 구현
 - 다나와 MCP로 기존 상품 11개 연결·판매처 가격 55건 비교
+- [국내 쇼핑몰 36곳 조사 및 6개 몰 옵션 JSON 연동](docs/M3_STORES.md)
 
 [마일스톤](https://github.com/editaahn/kidswear-price-alert/milestones) · [진행 중인 작업](https://github.com/editaahn/kidswear-price-alert/issues) · [자동 검사](https://github.com/editaahn/kidswear-price-alert/actions)
 

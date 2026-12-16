@@ -1,0 +1,47 @@
+{
+  "digital-ak": {
+    "origin": "https://www.digital-akplaza.com",
+    "identityFields": [
+      "sku",
+      "color"
+    ],
+    "steps": [
+      {
+        "field": "size",
+        "control": "button",
+        "openButton": "사이즈"
+      }
+    ],
+    "selectedRow": ".gds_wrap > [option-role='select-area']:visible",
+    "source": "digital-ak"
+  },
+  "happyland": {
+    "origin": "https://www.happylandmall.com",
+    "source": "godomall"
+  },
+  "mlb-kids": {
+    "name": "MLB키즈",
+    "origin": "https://www.mlb-korea.com",
+    "source": "fnf"
+  },
+  "discovery-kids": {
+    "name": "디스커버리 키즈",
+    "origin": "https://www.discovery-expedition.com",
+    "source": "fnf"
+  },
+  "nstation": {
+    "name": "엔스테이션몰",
+    "origin": "https://www.nstationmall.com",
+    "source": "nstation"
+  },
+  "nb-kids": {
+    "name": "뉴발란스 키즈",
+    "origin": "https://www.nbkorea.com",
+    "source": "newbalance"
+  },
+  "goodwear": {
+    "name": "굿웨어몰",
+    "origin": "https://www.goodwearmall.com",
+    "source": "goodwear"
+  }
+}

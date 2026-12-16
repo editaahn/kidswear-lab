@@ -1,0 +1,11 @@
+{
+  "name": "kidswear-price-alert",
+  "private": true,
+  "scripts": {
+    "probe": "node scripts/probe_browser.cjs",
+    "test:browser": "node --test tests/browser_probe.test.cjs"
+  },
+  "dependencies": {
+    "playwright-core": "1.66.0"
+  }
+}

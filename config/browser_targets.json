@@ -1,0 +1,90 @@
+{
+  "ak-cream-90": {
+    "store": "digital-ak",
+    "url": "https://www.digital-akplaza.com/goods/ABSORBA/AB2672SE05/G26090118667",
+    "sku": "AB2672SE05",
+    "color": "크림",
+    "size": "90",
+    "labels": {
+      "size": "90(18M)"
+    },
+    "watchRestock": true
+  },
+  "ak-lightblue-90": {
+    "store": "digital-ak",
+    "url": "https://www.digital-akplaza.com/goods/ABSORBA/AB2672SE11/G26080100688",
+    "sku": "AB2672SE11",
+    "color": "라이트블루",
+    "size": "90",
+    "labels": {
+      "size": "90(18M)"
+    },
+    "watchRestock": true
+  },
+  "happyland-cream-90": {
+    "store": "happyland",
+    "url": "https://www.happylandmall.com/goods/goods_view.php?goodsNo=1000001137",
+    "sku": "AB2672SE05",
+    "color": "크림",
+    "size": "90",
+    "watchRestock": true
+  },
+  "happyland-lightblue-90": {
+    "store": "happyland",
+    "url": "https://www.happylandmall.com/goods/goods_view.php?goodsNo=1000001388",
+    "sku": "AB2672SE11",
+    "color": "라이트블루",
+    "size": "90",
+    "watchRestock": true
+  },
+  "happyland-brown-90": {
+    "store": "happyland",
+    "url": "https://www.happylandmall.com/goods/goods_view.php?goodsNo=1000001392",
+    "sku": "AB2671ON02",
+    "color": "브라운",
+    "size": "90",
+    "watchRestock": false,
+    "recheckDays": 3
+  },
+  "mlb-kids-130": {
+    "store": "mlb-kids",
+    "url": "https://www.mlb-korea.com/product-detail/7ADJB1966-50BKS",
+    "sku": "7ADJB1966-50BKS",
+    "color": "BLACK",
+    "size": "130",
+    "watchRestock": true
+  },
+  "discovery-kids-130": {
+    "store": "discovery-kids",
+    "url": "https://www.discovery-expedition.com/product-detail/DKDJ5B066-BKS",
+    "sku": "DKDJ5B066-BKS",
+    "color": "BLACK",
+    "size": "130",
+    "watchRestock": true
+  },
+  "nstation-130": {
+    "store": "nstation",
+    "url": "https://www.nstationmall.com/goods/detail/27627",
+    "sku": "27627",
+    "color": "CARBON BLACK",
+    "size": "130",
+    "watchRestock": true
+  },
+  "nb-kids-110": {
+    "store": "nb-kids",
+    "url": "https://www.nbkorea.com/product/productDetail.action?styleCode=NK9SG4112U&colCode=19",
+    "sku": "NK9SG4112U",
+    "color": "(19)Black",
+    "size": "110",
+    "watchRestock": true,
+    "colorCode": "19"
+  },
+  "goodwear-130": {
+    "store": "goodwear",
+    "url": "https://www.goodwearmall.com/product/MKG4UI3494GN/detail",
+    "sku": "MKG4UI3494GN",
+    "color": "그린",
+    "size": "130",
+    "watchRestock": true
+  }
+}
