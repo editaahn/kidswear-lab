@@ -1,0 +1,41 @@
+import unittest
+from unittest.mock import patch
+from urllib.error import HTTPError
+
+import collect
+
+
+class CollectorTests(unittest.TestCase):
+    def test_sources(self):
+        pairs = [p for group in collect.sources().values() for brands in group.values() for p in brands]
+        self.assertEqual(sorted(g for _,g in pairs), ["A"]*5+["B"]*25)
+
+    def test_list(self):
+        page = collect.Page()
+        page.feed('<a href="/special/1"><img alt="POLHAM KIDS 특가"></a>'
+                  '<a href="/special/1">폴햄키즈</a>'
+                  '<a href="/goods/goods_view.php">폴햄키즈 20%</a>'
+                  '<a href="https://other.invalid/">폴햄키즈 세일</a>')
+        result = list(collect.candidates("https://shop.invalid/",[("폴햄키즈","B"),("탑텐키즈","B")],page))
+        self.assertEqual([x["brand"] for x in result],["폴햄키즈"])
+
+    def test_rules(self):
+        group = ("https://shop.invalid",{"https://shop.invalid/list":[("테스트","B")]})
+        for failure in [HTTPError("",403,"",None,None),"User-agent: *\nDisallow: /list"]:
+            with patch.object(collect,"download",side_effect=[failure]) as get:
+                self.assertFalse(collect.collect_host(group)[0])
+                self.assertEqual(get.call_count,1)
+
+    @patch("collect.time.sleep")
+    def test_detail(self,sleep):
+        group = ("https://shop.invalid",{"https://shop.invalid/list":[("테스트","A")]})
+        with patch.object(collect,"download",side_effect=[
+            HTTPError("",404,"",None,None),'<a href="/event/planning/1">겨울세일</a>',
+            "2026.12.10 ~ 2027.01.10 할인 30 % 판매가 70,000 원"
+        ]):
+            items,_ = collect.collect_host(group)
+            self.assertEqual(items[0]["end"],"2027-01-10")
+            self.assertIn("70,000",items[0]["memo"])
+
+    def test_missing_year(self):
+        self.assertEqual(collect.period("12/22 ~ 12/31"),("",""))

@@ -16,3 +16,5 @@ requests.jsonl
 /outputs/
 raw/
 node_modules/
+admin/inbox.json
+admin/inbox.tmp

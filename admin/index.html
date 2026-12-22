@@ -6,6 +6,9 @@
 <header><svg width="32" height="32" viewBox="0 0 32 32"><rect width="32" height="32" rx="10" fill="#8172ff"/><path d="M8 10h16l-1 14H9zM12 13V9a4 4 0 0 1 8 0v4" stroke="white" stroke-width="2" fill="none" stroke-linejoin="round"/></svg><strong>키즈딜</strong><span>Kidswear Lab</span><span class="push">내부 운영실　 /　 이 브라우저에 저장</span></header>
 <main><section><div><h1>운영 대시보드</h1><small id="dateLine"></small></div><button class="primary push" onclick="editEvent()">＋ 행사 등록</button></section>
 <nav id="cards"></nav>
+<details style="margin-bottom:18px"><summary style="cursor:pointer"><strong>자동 수집</strong>　<span id="summaryText">연결 확인 중</span></summary>
+<section style="margin:12px 0"><button onclick="syncFeed()">결과 다시 읽기</button><small>수집 시각은 한국 기준입니다. 발견 건수에는 중복·종료 건이 포함됩니다.</small></section>
+<div id="reports" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:6px"></div></details>
 <article><div class="bar"><strong id="heading"></strong><input class="push" id="query" placeholder="브랜드, 행사, 메모 검색" aria-label="검색"><select id="grade" aria-label="등급"><option value="">전체 등급</option><option>A</option><option>B</option><option>C</option></select><select id="filter" aria-label="상태"></select></div>
 <div class="scroll"><table><thead id="columns"></thead><tbody id="rows"></tbody></table></div></article>
 <footer>공식 출처는 새 탭에서 바로 열립니다.　·　저장소 삭제 전 데이터를 백업하세요.<button class="push" onclick="backup()">백업 저장</button><button onclick="restore.click()">백업 복원</button><input hidden type=file id="restore" accept=".json"></footer></main>
@@ -37,7 +40,7 @@ function render(){
  const status=tab?phase(x):x.state||'미확인'
  if((tab===1||tab===2)&&status!==names[tab]||!filter.hidden&&filter.selectedIndex>0&&filter.value!==status||!tab&&grade.value&&grade.value!==x.grade||!Object.values(x).join(' ').toLowerCase().includes(query.value.trim().toLowerCase()))return ''
  count++
- return '<tr><td>'+esc(x.brand)+'</td><td>'+(tab?esc(x.title)+'<small>'+esc(x.memo)+'</small>':esc(x.memo)+'<small>'+esc(x.note)+'</small>')+'</td><td>'+(tab?esc(x.start||'미확인')+'<small>~ '+esc(x.end||'미확인')+'</small>':badge(x.grade))+'</td><td>'+badge(status)+'</td><td>'+esc(x.checked||'—')+'</td><td>'+link(x.url,tab?'상세':'공식 출처')+' '+(tab?'<button onclick="editEvent('+i+')">검수</button>':'<button onclick="review('+i+')">기록</button> <button onclick="editEvent(-1,'+i+')">＋ 행사</button>')+'</td></tr>'
+ return '<tr><td>'+esc(x.brand)+'</td><td>'+(tab?(x.found?badge('수집 '+x.grade)+' ':'')+esc(x.title)+'<small>'+esc(x.memo)+'</small>':esc(x.memo)+'<small>'+esc(x.note)+'</small>')+'</td><td>'+(tab?esc(x.start||'미확인')+'<small>~ '+esc(x.end||'미확인')+'</small>':badge(x.grade))+'</td><td>'+badge(status)+'</td><td>'+esc(x.checked||(x.found?"발견 "+x.found:"")||'—')+'</td><td>'+link(x.url,tab?'상세':'공식 출처')+' '+(tab?'<button onclick="editEvent('+i+')">검수</button>':'<button onclick="review('+i+')">기록</button> <button onclick="editEvent(-1,'+i+')">＋ 행사</button>')+'</td></tr>'
  }).join('')||'<tr><td colspan="6" style="text-align:center;padding:50px">해당 항목이 없습니다.</td></tr>'
  heading.textContent=names[tab]+' · '+count
 }
@@ -67,7 +70,7 @@ function editEvent(i=-1,j=-1){
  if(v.state==='승인'&&(!v.start||!v.end||!v.memo||v.end<today()))throw Error('진행 또는 예정 행사만 기간과 조건 확인 후 승인할 수 있습니다.')
  if(db.events.some((y,k)=>k!==i&&y.url===v.url&&y.brand===v.brand&&y.start===v.start))throw Error('같은 브랜드, 주소, 시작일로 등록된 행사가 있습니다.')
  const next=structuredClone(db);v.checked=today()
- if(i<0)next.events.unshift(v);else next.events[i]=v
+ if(i<0)next.events.unshift(v);else next.events[i]={...x,...v}
  save(next);if(i<0)selectTab(3)
  })
 }
@@ -84,4 +87,38 @@ restore.onchange=async()=>{
 selectTab(0)
 window.onstorage=e=>{if(e.key===key&&e.newValue){modal.close();db=JSON.parse(e.newValue);render()}}
 setInterval(render,60000)
+let syncing=false
+function mergeFeed(items){
+ const next=structuredClone(db)
+ let added=0
+ for(const item of items){
+  if(!validURL(item.url)||!initial.brands.some(b=>b.brand===item.brand&&b.grade===item.grade&&b.grade!=='C'))continue
+  if(item.end&&item.end<today())continue
+  if(next.events.some(e=>e.id===item.id||(e.url===item.url&&e.brand===item.brand&&(!item.start||!e.start||e.start===item.start))))continue
+  next.events.unshift({...item,state:'검수 대기',checked:''})
+  added++
+ }
+ if(added)save(next)
+ return added
+}
+async function syncFeed(){
+ if(syncing||modal.open||location.protocol==='file:'){
+  if(location.protocol==='file:')summaryText.textContent='로컬 서버에서 열어 주세요'
+  return
+ }
+ syncing=true
+ try{
+  const response=await fetch('./inbox.json',{cache:'no-store'})
+  if(!response.ok)throw Error('수집 결과 없음 · python3 collect.py 실행 필요')
+  const feed=await response.json()
+  if(modal.open)return
+  const added=mergeFeed(feed.items)
+  summaryText.textContent=feed.time+' KST　·　'+feed.reports.length+'개 브랜드 확인　·　'+db.events.filter(x=>x.found&&phase(x)==='검수 대기').length+'건 수집 검수 대기'
+  reports.innerHTML=feed.reports.map(([brand,status,count])=>'<div>'+esc(brand)+'　'+badge(status)+(count?' '+Number(count)+'건':'')+'</div>').join('')
+  if(added)render()
+ }catch(err){summaryText.textContent='연결 확인 필요 · '+err.message}
+ finally{syncing=false}
+}
+syncFeed()
+setInterval(syncFeed,60000)
 </script></html>
