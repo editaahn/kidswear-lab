@@ -1,6 +1,6 @@
 # 키즈딜 수동 확인표
 
-[조사 보고서](M0.md) · 아래 첫 두 표는 공식몰에서 직접 찾을 C 14곳, 마지막 표는 출처에서 후보를 검수할 B 25곳이다. 조사 당시 상태와 이번 확인 결과를 구분한다.
+[조사 보고서](M0.md) · 아래 첫 두 표는 공식몰에서 직접 찾을 C 6곳, 마지막 표는 출처에서 후보를 검수할 B 33곳이다. 조사 당시 상태와 이번 확인 결과를 구분한다.
 
 1. 공식 출처를 열어 이벤트·기획전·세일 메뉴에서 브랜드를 찾는다. 접근이 제한되면 중단하고 ‘접근 불가’로 적는다.
 2. 확인일(KST)과 결과를 적는다. 결과는 진행 중·종료·행사 없음·조건 미확인·접근 불가 중 선택한다. 행사마다 아래 기록표에 한 줄씩 추가한다. 기간이 불명확하면 미확인으로 두고 알림 대상에서 제외한다.
@@ -10,17 +10,9 @@
 
 |브랜드|공식 출처|접근 규칙|조사 당시 메모|확인일·행사 결과|규칙 확인 결과|
 |---|---|---|---|---|---|
-|아가방|[열기](https://www.agabangmall.com)|[robots.txt](https://www.agabangmall.com/robots.txt)|접근 규칙 조회 403|미확인|미확인|
-|베베드피노|[열기](https://www.bebedepino.com)|[robots.txt](https://www.bebedepino.com/robots.txt)|접근 규칙 조회 403|미확인|미확인|
-|젤리멜로|[열기](https://jellymallow.com)|[robots.txt](https://jellymallow.com/robots.txt)|접근 규칙 조회 403|미확인|미확인|
 |베베쥬|[열기](https://www.bebezoo.co.kr)|[robots.txt](https://www.bebezoo.co.kr/robots.txt)|접근 규칙 조회 403|미확인|미확인|
 |유라비|[열기](https://www.uravi.co.kr)|[robots.txt](https://www.uravi.co.kr/robots.txt)|접근 규칙 조회 403|미확인|미확인|
-|아이스비스킷|[열기](https://www.icebiscuit.com)|[robots.txt](https://www.icebiscuit.com/robots.txt)|접근 규칙 조회 403|미확인|미확인|
-|밤부베베|[열기](https://www.bamboo-bebe.com)|[robots.txt](https://www.bamboo-bebe.com/robots.txt)|접근 규칙 조회 403|미확인|미확인|
-|메르베|[열기](https://www.merebe.co.kr)|[robots.txt](https://www.merebe.co.kr/robots.txt)|접근 규칙 조회 403|미확인|미확인|
-|코니|[열기](https://www.konny.co.kr)|[robots.txt](https://www.konny.co.kr/robots.txt)|접근 규칙 조회 403|미확인|미확인|
 |미니도우|[열기](https://www.minidou.co.kr)|[robots.txt](https://www.minidou.co.kr/robots.txt)|접근 규칙 조회 403|미확인|미확인|
-|오즈키즈|[열기](https://www.ozkiz.com)|[robots.txt](https://www.ozkiz.com/robots.txt)|접근 규칙 조회 403|미확인|미확인|
 
 ## C · 초기 화면에서 행사 정보 부족
 
@@ -59,6 +51,14 @@
 |리키즈|[열기](https://www.digital-akplaza.com/main)|[robots.txt](https://www.digital-akplaza.com/robots.txt)|AK LEE 키즈 상품명 필터|미확인|미확인|
 |커버낫키즈|[열기](https://www.digital-akplaza.com/main)|[robots.txt](https://www.digital-akplaza.com/robots.txt)|AK 아동 경량점퍼 행사 확인|미확인|미확인|
 |에뜨와|[열기](https://www.digital-akplaza.com/main)|[robots.txt](https://www.digital-akplaza.com/robots.txt)|모넷클래식상하 할인 표시에서 기획전 대조|미확인|미확인|
+|아가방|[이벤트 목록](https://www.agabangmall.com/event.html)|[robots.txt](https://www.agabangmall.com/robots.txt)|목록 직접 조회 · 조건 검수|미확인|미확인|
+|베베드피노|[이벤트 목록](https://www.bebedepino.com/event.html?cate_no=212)|[robots.txt](https://www.bebedepino.com/robots.txt)|목록 직접 조회 · 조건 검수|미확인|미확인|
+|젤리멜로|[이벤트 목록](https://jellymallow.com/board/gallery/list.html?board_no=2)|[robots.txt](https://jellymallow.com/robots.txt)|목록 직접 조회 · 조건 검수|미확인|미확인|
+|아이스비스킷|[이벤트 목록](https://www.icebiscuit.com/event.html?cate_no=145)|[robots.txt](https://www.icebiscuit.com/robots.txt)|목록 직접 조회 · 조건 검수|미확인|미확인|
+|밤부베베|[이벤트 목록](https://www.bamboo-bebe.com/event/event_list.html)|[robots.txt](https://www.bamboo-bebe.com/robots.txt)|목록 직접 조회 · 조건 검수|미확인|미확인|
+|메르베|[이벤트 목록](https://www.merebe.co.kr/board/gallery/list.html?board_no=8)|[robots.txt](https://www.merebe.co.kr/robots.txt)|목록 직접 조회 · 조건 검수|미확인|미확인|
+|코니|[이벤트 목록](https://www.konny.co.kr/event/list.html?cate_no=72)|[robots.txt](https://www.konny.co.kr/robots.txt)|목록 직접 조회 · 조건 검수|미확인|미확인|
+|오즈키즈|[이벤트 목록](https://www.ozkiz.com/board/gallery/list.html?board_no=17)|[robots.txt](https://www.ozkiz.com/robots.txt)|목록 직접 조회 · 조건 검수|미확인|미확인|
 
 ## 행사 기록
 

@@ -8,7 +8,7 @@ import collect
 class CollectorTests(unittest.TestCase):
     def test_sources(self):
         pairs = [p for group in collect.sources().values() for brands in group.values() for p in brands]
-        self.assertEqual(sorted(g for _,g in pairs), ["A"]*5+["B"]*25)
+        self.assertEqual(sorted(g for _,g in pairs), ["A"]*5+["B"]*33)
 
     def test_list(self):
         page = collect.Page()
@@ -39,3 +39,27 @@ class CollectorTests(unittest.TestCase):
 
     def test_missing_year(self):
         self.assertEqual(collect.period("12/22 ~ 12/31"),("",""))
+
+    def test_direct_listings(self):
+        self.assertEqual(len(collect.LISTINGS),8)
+        for url in collect.LISTINGS:
+            origin = "https://" + collect.urlsplit(url).netloc
+            group = collect.sources()[origin]
+            with patch.object(collect,"download",return_value=(
+                '<a href="/event/detail.html?id=1">12월 카드사 프로모션</a>'
+                '<a href="/article/event/2">할인 쿠폰 당첨자 발표</a>'
+            )) as get:
+                items,_ = collect.collect_host((origin,group))
+                get.assert_called_once_with(url)
+                self.assertEqual(len(items),1)
+            with patch.object(collect,"download",side_effect=HTTPError(url,403,"",None,None)) as get:
+                items,rows = collect.collect_host((origin,group))
+                get.assert_called_once_with(url)
+                self.assertEqual(rows[0][1],"HTTP 403")
+                self.assertFalse(items)
+
+    def test_same_day(self):
+        groups = collect.sources()
+        previous = [(x["brand"],"HTTP 503",0) for x in collect.catalog() if x.get("listingOnly")]
+        self.assertCountEqual(collect.retain_daily_reports(groups,previous),previous)
+        self.assertFalse(any(url in collect.LISTINGS for g in groups.values() for url in g))

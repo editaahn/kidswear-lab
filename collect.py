@@ -110,7 +110,14 @@ def candidates(source, brands, page):
             continue
         if len(brands)==1 and brands[0][1]=="A" and "/event/planning/" not in path:
             continue
-        if not PROMO.search(title+" "+path) or re.search("mypage|login|장바구니|쿠폰내역", url+title, re.I):
+        if source in LISTINGS:
+            if not re.search(r"/(article|board|product|events?)(/|\.)", path):
+                continue
+            if re.search("당첨자|리뷰|종료|발표|공지사항|마이쿠폰", title):
+                continue
+            if not re.search(r"할인|쿠폰|특가|혜택|프로모션|세일|\d+%|증정|시즌오프|sale",title,re.I):
+                continue
+        elif not PROMO.search(title+" "+path) or re.search("mypage|login|장바구니|쿠폰내역", url+title, re.I):
             continue
         for brand, grade in brands:
             if len(brands)>1 and not any(compact(n) in compact(title) for n in (brand, ALIASES.get(brand,brand))):
@@ -138,6 +145,21 @@ def reason(error):
 def collect_host(group):
     origin, sources = group
     items, reports = [], []
+    # These eight B listings use a single direct request, without detail fetches.
+    if len(sources) == 1 and next(iter(sources)) in LISTINGS:
+        url, brands = next(iter(sources.items()))
+        brand = brands[0][0]
+        try:
+            page = Page()
+            page.feed(download(url))
+            page.close()
+            if not page.links:
+                return [], [(brand, "목록 판독 불가", 0)]
+            items = list(candidates(url, brands, page))
+            return items, [(brand, "후보 발견" if items else "일치 링크 없음", len(items))]
+        except Exception as error:
+            return [], [(brand, reason(error), 0)]
+
     rules = RobotFileParser()
     stopped = False
     try:
@@ -197,14 +219,34 @@ def collect_host(group):
     return items,reports
 
 
-def sources():
+def catalog():
     seed = (ADMIN/"index.html").read_text().split('id="seed">',1)[1].split("</script>",1)[0]
+    return json.loads(seed)["brands"]
+
+
+LISTINGS = {x["url"] for x in catalog() if x.get("listingOnly") and x["grade"] == "B"}
+
+
+def sources():
     groups = defaultdict(lambda:defaultdict(list))
-    for x in json.loads(seed)["brands"]:
+    for x in catalog():
         if x["grade"] in ("A","B"):
             url = x["url"]
             groups["https://"+urlsplit(url).netloc][url].append((x["brand"],x["grade"]))
     return groups
+
+
+def retain_daily_reports(groups, previous):
+    """Skip direct listings already attempted today, including failed requests."""
+    done = {row[0]: row for row in previous}
+    kept = []
+    for sources_by_host in groups.values():
+        for url in LISTINGS.intersection(sources_by_host):
+            brand = sources_by_host[url][0][0]
+            if brand in done:
+                kept.append(done[brand])
+                del sources_by_host[url]
+    return kept
 
 
 def collect():
@@ -212,8 +254,11 @@ def collect():
     today = datetime.now(KST).date().isoformat()
     history = {x["id"]:x for x in old["items"] if (not x["end"] or x["end"]>=today) and (date.fromisoformat(today)-date.fromisoformat(x["found"])).days<7}
     reports = []
+    groups = sources()
+    if old.get("time", "")[:10] == today:
+        reports = retain_daily_reports(groups, old.get("reports", []))
     with ThreadPoolExecutor(4) as pool:
-        for items, rows in pool.map(collect_host,sources().items()):
+        for items, rows in pool.map(collect_host,[(k,v) for k,v in groups.items() if v]):
             reports.extend(rows)
             for x in items:
                 if x["end"] and x["end"]<today:
