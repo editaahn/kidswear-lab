@@ -32,9 +32,18 @@ test("reject invalid states, dates, duplicates and merchants", () => {
     { state: "검수 대기" },
     { end: "2026-02-30" },
     { start: "" },
-    { terms: "  " },
+    { terms: 123 },
+    { terms: "x".repeat(1501) },
     { url: "https://shop.example.org.evil.org/" },
   ])
     assert.throws(() => publish([{ ...row, ...change }]));
   assert.throws(() => publish([row, { ...row, id: crypto.randomUUID() }]));
+});
+
+test("optional terms do not expose private notes", () => {
+  for (const terms of ["", "  ", undefined]) {
+    const [deal] = publish([{ ...row, terms }]);
+    assert.equal(deal.terms, "");
+    assert.equal(deal.memo, undefined);
+  }
 });

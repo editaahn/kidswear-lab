@@ -5,7 +5,7 @@
 </style>
 <header><svg width="32" height="32" viewBox="0 0 32 32"><rect width="32" height="32" rx="10" fill="#8172ff"/><path d="M8 10h16l-1 14H9zM12 13V9a4 4 0 0 1 8 0v4" stroke="white" stroke-width="2" fill="none" stroke-linejoin="round"/></svg><strong>키즈딜</strong><span>Kidswear Lab</span><span class="push">내부 운영실　 /　 이 브라우저에 저장</span></header>
 <main><section><div><h1>운영 대시보드</h1><small id="dateLine"></small></div><button class="primary push" onclick="editEvent()">＋ 행사 등록</button></section>
-<section id="publishArea" style="display:none;margin-top:18px"><button onclick="publishEvents(this)">승인 목록 발행</button><small id="publishStatus">공개 조건을 확인한 승인 건만 반영됩니다. 보류한 행사는 재발행 시 내려갑니다.</small></section>
+<section id="publishArea" style="display:none;margin-top:18px"><button onclick="publishEvents(this)">승인 목록 발행</button><small id="publishStatus">승인한 진행·예정 행사만 반영됩니다. 보류한 행사는 재발행 시 내려갑니다.</small></section>
 <nav id="cards"></nav>
 <details style="margin-bottom:18px"><summary style="cursor:pointer"><strong>자동 수집</strong>　<span id="summaryText">연결 확인 중</span></summary>
 <section style="margin:12px 0"><button onclick="syncFeed()">결과 다시 읽기</button><small>수집 시각은 한국 기준입니다. 발견 건수에는 중복·종료 건이 포함됩니다.</small></section>
@@ -23,7 +23,18 @@ function currentCatalog(data){
  const saved=new Map(data.brands.map(b=>[b.brand,b]))
  return {...data,brands:initial.brands.map(b=>({...saved.get(b.brand),...b}))}
 }
-let db=currentCatalog(JSON.parse(localStorage.getItem(key)||'null')||initial),tab=0
+const cloudState=JSON.parse(document.getElementById('remote')?.textContent||'null')
+let db=currentCatalog((cloudState?cloudState.catalog:JSON.parse(localStorage.getItem(key)||'null'))||initial),tab=0
+async function logout(){
+ await fetch('./logout',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'})
+ location.reload()
+}
+async function remoteWrite(path,body){
+ const r=await fetch('.'+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...body,revision:cloudState.revision})})
+ if(r.status===409)throw Error('다른 변경이 있습니다. 새로고침 후 다시 시도하세요.')
+ if(!r.ok)throw Error('저장 실패 · 로그인 상태와 입력값을 확인하세요.')
+ cloudState.revision=(await r.json()).revision
+}
 function phase(x){return x.end&&x.end<today()?'종료':x.state==='승인'?(x.start>today()?'예정':'진행 중'):x.state}
 function selectTab(n){
  tab=n;query.value=grade.value='';grade.hidden=n!==0
@@ -31,7 +42,7 @@ function selectTab(n){
  filter.innerHTML=options(['전체 상태',...(n?['검수 대기','진행 중','예정','보류','종료']:checks)])
  render()
 }
-function link(url,label){return '<a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+label+' ↗</a>'}
+function link(url,label){if(!validURL(url))return esc(label);return '<a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+label+' ↗</a>'}
 function badge(s){return '<i class="'+esc(s.replaceAll(' ',''))+'">'+esc(s)+'</i>'}
 function render(){
  const {brands,events}=db, data=tab?events:brands
@@ -50,34 +61,39 @@ function render(){
  heading.textContent=names[tab]+' · '+count
 }
 query.oninput=grade.onchange=filter.onchange=render
-function save(next){next=currentCatalog(next);localStorage.setItem(key,JSON.stringify(next));db=next}
+async function save(next){
+ next=currentCatalog(next)
+ if(cloudState)await remoteWrite('/save',{catalog:next})
+ else localStorage.setItem(key,JSON.stringify(next))
+ db=next
+}
 function show(html,submit){
  fields.innerHTML=html;notice.textContent='';modal.showModal()
- editor.onsubmit=e=>{
+ editor.onsubmit=async e=>{
  e.preventDefault()
- try{submit(Object.fromEntries([...new FormData(editor)].map(([k,v])=>[k,v.trim()])));modal.close();render()}
+ try{await submit(Object.fromEntries([...new FormData(editor)].map(([k,v])=>[k,v.trim()])));modal.close();render()}
  catch(err){notice.textContent=err.message}
  }
 }
 function review(i){
  const x=db.brands[i]
- show('<h2>'+esc(x.brand)+' 확인 기록</h2>'+link(x.url,'공식 출처')+'<p>'+esc(x.memo)+'</p><label>확인 결과<select name=state>'+options(checks.slice(1),x.state)+'</select></label><label>운영 메모<textarea name=note>'+esc(x.note)+'</textarea></label>',v=>{
- const next=structuredClone(db);Object.assign(next.brands[i],v,{checked:today()});save(next)
+ show('<h2>'+esc(x.brand)+' 확인 기록</h2>'+link(x.url,'공식 출처')+'<p>'+esc(x.memo)+'</p><label>확인 결과<select name=state>'+options(checks.slice(1),x.state)+'</select></label><label>운영 메모<textarea name=note>'+esc(x.note)+'</textarea></label>',async v=>{
+ const next=structuredClone(db);Object.assign(next.brands[i],v,{checked:today()});await save(next)
  })
 }
 function validURL(s){try{const u=new URL(s);return ['http:','https:'].includes(u.protocol)&&!u.username&&!u.password}catch{return false}}
 function editEvent(i=-1,j=-1){
  const x=db.events[i]||{brand:db.brands[j]?.brand}
  const field=(n,t,type='text')=>'<label>'+t+'<input name="'+n+'" type="'+type+'" value="'+esc(x[n])+'" '+(type==='date'?'':'required')+'></label>'
- show('<h2>'+(i<0?'행사 등록':'행사 검수')+'</h2>'+(x.url?link(x.url,'행사 상세'):'')+field('brand','브랜드')+field('title','행사명')+field('url','공식 행사 URL','url')+field('start','시작일','date')+field('end','종료일','date')+'<label>내부 검수 메모<textarea name=memo>'+esc(x.memo)+'</textarea></label><label>공개 할인 조건<textarea name=terms placeholder="대상, 할인율, 쿠폰 제한 등">'+esc(x.terms)+'</textarea></label><label>검수 결과<select name=state>'+options(states,x.state)+'</select></label><small>승인하려면 기간과 할인 조건을 확인하세요. 종료일 이후에는 진행 목록에서 제외됩니다.</small>',v=>{
+ show('<h2>'+(i<0?'행사 등록':'행사 검수')+'</h2>'+(x.url?link(x.url,'행사 상세'):'')+field('brand','브랜드')+field('title','행사명')+field('url','공식 행사 URL','url')+field('start','시작일','date')+field('end','종료일','date')+'<label>내부 검수 메모<textarea name=memo>'+esc(x.memo)+'</textarea></label><label>공개 할인 조건 (선택)<textarea name=terms placeholder="대상, 할인율, 쿠폰 제한 등">'+esc(x.terms)+'</textarea></label><label>검수 결과<select name=state>'+options(states,x.state)+'</select></label><small>시작일과 종료일은 필수입니다. 할인 조건은 비워도 됩니다. 종료일 이후에는 진행 목록에서 제외됩니다.</small>',async v=>{
  if(!validURL(v.url)||!v.brand||!v.title)throw Error('브랜드, 행사명과 유효한 HTTP(S) 주소를 입력하세요.')
  if(v.end&&v.start>v.end)throw Error('종료일을 확인하세요.')
- if(v.state==='승인'&&(!v.start||!v.end||!v.terms||v.end<today()))throw Error('진행 또는 예정 행사만 기간과 조건 확인 후 승인할 수 있습니다.')
+ if(v.state==='승인'&&(!v.start||!v.end||v.end<today()))throw Error('시작일과 종료일을 입력하세요. 종료된 행사는 승인할 수 없습니다.')
  if(db.events.some((y,k)=>k!==i&&y.url===v.url&&y.brand===v.brand&&y.start===v.start))throw Error('같은 브랜드, 주소, 시작일로 등록된 행사가 있습니다.')
  const next=structuredClone(db);v.checked=today()
  if(v.state==='승인'){v.publicId=x.publicId||crypto.randomUUID();v.verified=today()}
  if(i<0)next.events.unshift(v);else next.events[i]={...x,...v}
- save(next);if(i<0)selectTab(3)
+ await save(next);if(i<0)selectTab(3)
  })
 }
 function backup(){
@@ -87,14 +103,14 @@ restore.onchange=async()=>{
  try{
  const d=JSON.parse(await restore.files[0].text())
  if(!Array.isArray(d.brands)||d.brands.length!==44||!Array.isArray(d.events)||![...d.brands,...d.events].every(x=>Object.values(x).every(v=>typeof v==='string')&&x.brand&&validURL(x.url))||!d.brands.every(x=>['A','B','C'].includes(x.grade)&&(!x.state||checks.includes(x.state)))||!d.events.every(x=>x.title&&states.includes(x.state)))throw Error('백업 형식을 확인하세요.')
- if(confirm('현재 기록을 백업 파일로 교체할까요?')){save(d);selectTab(0)}
+ if(confirm('현재 기록을 백업 파일로 교체할까요?')){await save(d);selectTab(0)}
  }catch(err){alert(err.message)}finally{restore.value=''}
 }
 selectTab(0)
-window.onstorage=e=>{if(e.key===key&&e.newValue){modal.close();db=currentCatalog(JSON.parse(e.newValue));render()}}
+window.onstorage=e=>{if(!cloudState&&e.key===key&&e.newValue){modal.close();db=currentCatalog(JSON.parse(e.newValue));render()}}
 setInterval(render,60000)
 let syncing=false
-function mergeFeed(items){
+async function mergeFeed(items){
  const next=structuredClone(db)
  let added=0
  for(const item of items){
@@ -104,7 +120,7 @@ function mergeFeed(items){
   next.events.unshift({...item,state:'검수 대기',checked:''})
   added++
  }
- if(added)save(next)
+ if(added)await save(next)
  return added
 }
 async function syncFeed(){
@@ -118,7 +134,7 @@ async function syncFeed(){
   if(!response.ok)throw Error('수집 결과 없음 · python3 collect.py 실행 필요')
   const feed=await response.json()
   if(modal.open)return
-  const added=mergeFeed(feed.items)
+  const added=await mergeFeed(feed.items)
   summaryText.textContent=feed.time+' KST　·　'+feed.reports.length+'개 브랜드 확인　·　'+db.events.filter(x=>x.found&&phase(x)==='검수 대기').length+'건 수집 검수 대기'
   reports.innerHTML=feed.reports.map(([brand,status,count])=>'<div>'+esc(brand)+'　'+badge(status)+(count?' '+Number(count)+'건':'')+'</div>').join('')
   if(added)render()
@@ -127,16 +143,22 @@ async function syncFeed(){
 }
 syncFeed()
 setInterval(syncFeed,60000)
-if(location.hostname==='127.0.0.1'&&location.port==='8044')publishArea.style.display='flex'
+if(cloudState||(['127.0.0.1','localhost'].includes(location.hostname)&&location.port==='8044'))publishArea.style.display='flex'
 async function publishEvents(button){
  const events=db.events.filter(x=>x.state==='승인'&&x.end>=today())
- if(events.some(x=>!x.terms||!x.verified||!x.publicId)){alert('기존 승인 행사에 공개 조건을 입력하고 다시 검수해 주세요.');return}
+ if(events.some(x=>!x.verified||!x.publicId)){alert('기존 승인 행사를 다시 검수해 주세요.');return}
  if(!confirm('공개 목록 전체를 승인 행사 '+events.length+'건으로 교체합니다. 계속할까요?'))return
  button.disabled=true
  try{
- const payload=events.map(({publicId,brand,title,start,end,url,terms,state,verified})=>({id:publicId,brand,title,start,end,url,terms,state,verified}))
+ const payload=events.map(({publicId,brand,title,start,end,url,terms="",state,verified})=>({id:publicId,brand,title,start,end,url,terms,state,verified}))
+ if(cloudState){
+  if(!cloudState.catalog&&!cloudState.revision)await save(db)
+  await remoteWrite('/publish',{events:payload})
+  publishStatus.textContent='발행 완료 · '+events.length+'건'
+  return
+ }
  const r=await fetch('/publish',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)})
  publishStatus.textContent=r.ok?'발행 완료 · '+events.length+'건':r.status===400?'날짜, 중복 또는 공식몰 HTTPS 주소를 확인해 주세요.':'발행 서버 연결과 설정을 확인해 주세요.'
- }catch{publishStatus.textContent='서버 연결 실패'}finally{button.disabled=false}
+ }catch(err){publishStatus.textContent=err.message}finally{button.disabled=false}
 }
 </script></html>

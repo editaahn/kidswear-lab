@@ -29,10 +29,11 @@ export function approved(
 ): Deal[] {
   const seen = new Set<string>();
   return rows.map((x) => {
-    const { id, brand, title, start, end, terms, url, verified } = x;
+    const { id, brand, title, start, end, terms = "", url, verified } = x;
     if (
       x.state !== "승인" ||
-      ![id, brand, title, start, end, terms, url, verified].every(
+      typeof terms !== "string" || terms.length > 1500 ||
+      ![id, brand, title, start, end, url, verified].every(
         (v) => typeof v === "string" && v.trim() && v.length <= 1500,
       ) ||
       !/^[a-f0-9-]{36}$/.test(id) ||
@@ -54,7 +55,7 @@ export function approved(
     if (seen.has(key) || seen.has(id)) throw Error("Duplicate");
     seen.add(key);
     seen.add(id);
-    return { id, brand, title, start, end, terms, url: u.href, verified };
+    return { id, brand, title, start, end, terms: terms.trim(), url: u.href, verified };
   });
 }
 export function weekly(items: Deal[], week: string, today: string) {

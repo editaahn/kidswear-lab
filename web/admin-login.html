@@ -1,0 +1,26 @@
+<!doctype html><html lang="ko"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>꼬마핏 운영실 로그인</title>
+<style>
+body{background:#fff8ef;color:#352f2b;font:16px system-ui;margin:0}
+form{max-width:340px;background:white;margin:12vh auto;padding:32px;border-radius:24px}
+input,button{display:block;width:100%;box-sizing:border-box;border:1px solid #ddd;padding:14px;border-radius:12px;font:inherit;margin:6px 0 18px}
+button{background:#ffda68;border:0;font-weight:bold;cursor:pointer}
+p{font-size:14px;color:#685857}
+</style>
+<form id="login"><strong>꼬마핏! 키즈딜</strong><h1>운영실 로그인</h1>
+<label>운영자 이메일<input type="email" name="email" autocomplete="username" required></label>
+<label>비밀번호<input type="password" name="password" autocomplete="current-password" required></label>
+<button>로그인</button><p role="status" id="msg">인증된 운영자 계정만 이용할 수 있어요.</p></form>
+<script>
+login.onsubmit=async e=>{
+ e.preventDefault()
+ const btn=login.querySelector('button')
+ btn.disabled=true
+ try{
+  const res=await fetch('./login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.fromEntries(new FormData(login)))})
+  if(res.ok)location.replace('./')
+  else msg.textContent='계정 정보와 운영자 권한을 확인해 주세요.'
+ }catch{msg.textContent='서버에 연결할 수 없어요.'}finally{btn.disabled=false}
+}
+</script></html>

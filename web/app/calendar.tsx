@@ -242,7 +242,7 @@ export default function Calendar({
             <a href={"/events/" + x.id}>
               <b className="brand">{x.brand}</b>
               <h3>{x.title}</h3>
-              <p className="line-clamp-2">{x.terms}</p>
+              {x.terms && <p className="line-clamp-2">{x.terms}</p>}
               <div className="flex items-center gap-2">
                 <CalendarDays size={16} />
                 {md(x.start)} – {md(x.end)}
