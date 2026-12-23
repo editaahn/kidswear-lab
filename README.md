@@ -5,3 +5,5 @@
 [키즈딜 기획과 M0 조사 계획](docs/KIDSDEAL.md) · [이전 가격 비교 프로젝트](https://github.com/editaahn/kidswear-lab/tree/archive/kidswear-price-alert)
 
 [운영실 및 자동 수집기 실행 안내](docs/ADMIN.md)
+
+[주간 할인 캘린더 및 PWA 실행](docs/WEB.md)

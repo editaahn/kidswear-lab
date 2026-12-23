@@ -18,3 +18,10 @@ raw/
 node_modules/
 admin/inbox.json
 admin/inbox.tmp
+
+web/.next/
+web/next-env.d.ts
+web/*.tsbuildinfo
+web/.published*
+
+web/.alerts/
