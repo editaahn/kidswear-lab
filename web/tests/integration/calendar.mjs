@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { day, shift } from "../../lib/domain.ts";
 
-test("관리자 발행부터 공개 캘린더와 공유 링크 철회까지", async (t) => {
+test("관리자 발행부터 공개 캘린더와 판매처 연결과 발행 철회까지", async (t) => {
   const root = process.cwd();
   const dir = await mkdtemp(join(tmpdir(), "kidsdeal-"));
   t.after(async () => {
@@ -17,7 +17,7 @@ test("관리자 발행부터 공개 캘린더와 공유 링크 철회까지", as
   await mkdir(join(dir, "web"));
   await mkdir(join(dir, "admin"));
   await writeFile(join(dir, "admin/index.html"),
-    '<script id="seed">{"brands":[{"url":"https://shop.example.org"}],"events":[]}</script>');
+    '<script id="seed">{"brands":[{"brand":"테스트브랜드","url":"https://shop.example.org"},{"brand":"다음브랜드","url":"https://shop.example.org"}],"events":[]}</script>');
   process.chdir(join(dir, "web"));
   for (const path of [".next", "node_modules", "next.config.mjs"])
     await symlink(join(root, path), path);
@@ -69,8 +69,11 @@ test("관리자 발행부터 공개 캘린더와 공유 링크 철회까지", as
     await publish([event, event], 400);
     assert.match(await get("/"), /오늘 마감/);
     assert.match(await get("/week"), /WINTER_OFFER/);
-    assert.match(await get(detail), /패딩 20% 할인/);
-    assert.match(await get("/events/" + future.id), /진행 예정/);
+    const page = await get("/week");
+    assert.match(page, /패딩 20% 할인/);
+    assert.ok(page.includes('href="' + event.url + '" target="_blank" rel="noopener noreferrer"'));
+    assert.match(page, /WINTER_OFFER 공유하기/);
+    await get(detail, 404);
     assert.equal(JSON.parse(await get(api + "/" + event.id)).url, event.url);
     const filtered = JSON.parse(await get(api + "?brand=" + event.brand));
     assert.deepEqual(filtered.map(x => x.id), [event.id]);
@@ -84,7 +87,7 @@ test("관리자 발행부터 공개 캘린더와 공유 링크 철회까지", as
     await get(detail, 404);
     await get(api + "/" + event.id, 404);
     await publish([event]);
-    await get(detail);
+    await get(detail, 404);
     await publish([]);
     assert.match(await get("/"), /공개된 행사가 없어요/);
     assert.deepEqual(JSON.parse(await get(api)), []);

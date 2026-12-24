@@ -1,4 +1,5 @@
 "use client";
+import { Share } from "./tools";
 import { useState, useEffect } from "react";
 import {
   ChevronLeft,
@@ -10,7 +11,7 @@ import {
   X,
   Check,
 } from "lucide-react";
-import { day, md, monday, weekly, shift, type Deal } from "../lib/domain";
+import { day, md, periodLabel, monday, weekly, shift, type Deal } from "../lib/domain";
 const key = "kidsdeal.likes";
 export default function Calendar({
   events,
@@ -23,6 +24,7 @@ export default function Calendar({
     [date, pick] = useState(""),
     [filter, choose] = useState<string[]>([]),
     [likes, save] = useState<string[]>([]),
+    [hideSale, setHideSale] = useState(false),
     [liked, only] = useState(false),
     [open, show] = useState(false),
     [error, warn] = useState(false);
@@ -57,16 +59,17 @@ export default function Calendar({
   ).sort((a, b) => a.localeCompare(b, "ko"));
   const visible = all.filter(
     (x) =>
-      (!liked || likes.includes(x.brand)) &&
+      (!hideSale || x.kind !== "상설 할인") && (!liked || likes.includes(x.brand)) &&
       (!filter.length || filter.includes(x.brand)),
   );
-  const active = (x: Deal, d: string) => x.start <= d && x.end >= d;
+  const active = (x: Deal, d: string) => x.start <= d && (!x.end || x.end >= d);
   const items = visible.filter((x) => !date || active(x, date));
   function move(n: number) {
     go(shift(week, n));
     pick("");
   }
   function reset() {
+    setHideSale(false);
     only(false);
     choose([]);
     pick("");
@@ -134,7 +137,7 @@ export default function Calendar({
       <div className="filters flex flex-wrap items-center gap-2">
         <button
           className="pill"
-          aria-pressed={!liked && !filter.length && !date}
+          aria-pressed={!hideSale && !liked && !filter.length && !date}
           onClick={reset}
         >
           전체
@@ -155,6 +158,10 @@ export default function Calendar({
           브랜드{filter.length ? " " + filter.length : ""}
           <ChevronDown size={16} />
         </button>
+        <label className="sale-filter">
+          <input type="checkbox" checked={hideSale} onChange={e => setHideSale(e.target.checked)} />
+          상설 할인 제외하기
+        </label>
       </div>
       {error && (
         <p>
@@ -228,6 +235,7 @@ export default function Calendar({
                     ? "오늘 마감"
                     : "진행 중"}
               </span>
+              <Share url={x.url} title={x.brand + " · " + x.title} />
               <button
                 aria-label={x.brand + " 관심 설정"}
                 aria-pressed={likes.includes(x.brand)}
@@ -239,13 +247,14 @@ export default function Calendar({
                 />
               </button>
             </div>
-            <a href={"/events/" + x.id}>
+            <a href={x.url} target="_blank" rel="noopener noreferrer">
+              <span className="sr-only">판매처 행사 새 탭에서 열기 · </span>
               <b className="brand">{x.brand}</b>
               <h3>{x.title}</h3>
               {x.terms && <p className="line-clamp-2">{x.terms}</p>}
               <div className="flex items-center gap-2">
                 <CalendarDays size={16} />
-                {md(x.start)} – {md(x.end)}
+                {periodLabel(x, true)}
                 <ArrowUpRight className="ml-auto" />
               </div>
             </a>

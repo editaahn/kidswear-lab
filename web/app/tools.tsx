@@ -209,13 +209,13 @@ export function Tools() {
     </>
   );
 }
-export function Share({ copy = false }) {
+export function Share({ copy = false, url: link, title }: { copy?: boolean; url?: string; title?: string }) {
   const [status, set] = useState("");
   async function share() {
-    const url = location.origin + location.pathname;
+    const url = link ?? (location.origin + location.pathname);
     if (!copy && navigator.share) {
       try {
-        await navigator.share({ title: document.title, url });
+        await navigator.share({ title: title ?? document.title, url });
         return;
       } catch (e) {
         if ((e as Error).name === "AbortError") return;
@@ -229,9 +229,11 @@ export function Share({ copy = false }) {
     }
   }
   return (
-    <button className="pill" onClick={share}>
+    <button className={link ? "card-share" : "pill"} onClick={share}
+      aria-label={title ? title + " 공유하기" : undefined}>
+      <span className="sr-only" role="status">{status}</span>
       <Share2 size={17} />
-      {status || (copy ? "링크 복사" : "공유하기")}
+      {status || (copy ? "링크 복사" : "공유")}
     </button>
   );
 }

@@ -199,8 +199,31 @@ article {
 article:hover {
   border-color: #c6a4d6;
 }
+article { position: relative; isolation: isolate; }
+article a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+article a:focus-visible::after { outline: 3px solid #75448d; }
+article .card-share {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: auto;
+  font-size: 14px;
+  font-weight: 700;
+}
 article button {
-  padding: 5px;
+  position: relative;
+  z-index: 1;
+  min-height: 42px;
+  padding: 8px;
+  border-radius: 12px;
+}
+article button:hover {
+  background: #f6effa;
 }
 .tag {
   display: inline-block;
@@ -276,19 +299,6 @@ dialog {
 dialog::backdrop {
   background: #332e2b66;
 }
-.detail {
-  max-width: 690px;
-  margin: 30px auto;
-}
-.detail article {
-  padding: 6%;
-}
-.detail h1 {
-  font-size: 32px;
-}
-.detail h2 {
-  margin-top: 28px;
-}
 @media (max-width: 760px) {
   header {
     padding: 16px 0;
@@ -345,3 +355,5 @@ dialog::backdrop {
 .alerts:hover {
   background: #ffcf43;
 }
+.sale-filter { display:inline-flex; align-items:center; gap:7px; margin-left:auto; font-size:14px; font-weight:600; cursor:pointer; min-height:40px }
+.sale-filter input { width:17px; height:17px; accent-color:#75448d }

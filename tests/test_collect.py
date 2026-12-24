@@ -8,7 +8,22 @@ import collect
 class CollectorTests(unittest.TestCase):
     def test_sources(self):
         pairs = [p for group in collect.sources().values() for brands in group.values() for p in brands]
-        self.assertEqual(sorted(g for _,g in pairs), ["A"]*5+["B"]*33)
+        self.assertEqual(sorted(g for _,g in set(pairs)), ["A"]*5+["B"]*33)
+
+        self.assertEqual(len(pairs), 47)
+        self.assertEqual(len(collect.OFFICIAL), 8)
+
+    def test_shared_official_shop(self):
+        groups = collect.sources()
+        origin = "https://www.looxloo.com"
+        with patch.object(collect, "download", return_value='<a href="/event/1">래핑차일드 할인</a>') as get:
+            items, reports = collect.collect_host((origin, groups[origin]))
+            get.assert_called_once_with(origin + "/")
+        self.assertEqual([item["brand"] for item in items], ["래핑차일드"])
+        self.assertEqual(len(reports), 2)
+        self.assertCountEqual(collect.retain_daily_reports(groups, reports), reports)
+        self.assertFalse(groups[origin])
+        self.assertTrue(groups["https://www.digital-akplaza.com"])
 
     def test_list(self):
         page = collect.Page()

@@ -3,8 +3,6 @@ import {stripTypeScriptTypes} from 'node:module';
 const read=f=>fs.readFileSync(f,'utf8');
 export function directOffice() {
 let [layout,code]=read('../admin/index.html').split('<script>');
-const seed=JSON.parse(layout.split('id="seed">')[1].split('</script>')[0]);
-const hosts=[...new Set([...seed.brands,...seed.events].map(x=>new URL(x.url).host))];
 layout=layout.slice(layout.indexOf('<style>')).replace(/<details[\s\S]*?<\/details>/,'<p>Supabase 검수 목록 · 새로고침하면 다시 로그인합니다.</p>').replace('이 브라우저에 저장','Supabase 연동').replace('</header>','<button onclick="logout()">로그아웃</button></header>');
 const key=process.env.SUPABASE_ANON_KEY;
 if(!/^sb_publishable_[\w-]+$/.test(key)) throw Error('publishable key required');
@@ -18,7 +16,7 @@ async function logout(){
 }
 async function remoteWrite(path,body){
  const op=path.slice(1)
- const payload=op==='publish'?approved(body.events,new Set(${JSON.stringify(hosts)})):body.catalog
+ const payload=op==='publish'?approved(body.events,db.brands):body.catalog
  const result=await rpc(op,cloudState.revision,payload)
  cloudState.revision=result.revision
 }

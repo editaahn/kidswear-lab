@@ -7,9 +7,6 @@ const dev = import.meta.main && process.argv.includes("--live");
 const loginPath = new URL("./admin-login.html", import.meta.url);
 const html = await readFile("../admin/index.html", "utf8");
 const seed = JSON.parse(html.split('id="seed">')[1].split("</script>")[0]);
-const hosts = new Set(
-  [...seed.brands, ...seed.events].map((x) => new URL(x.url).host),
-);
 const cloud = process.env.SUPABASE_URL;
 const login = cloud ? await readFile(loginPath,"utf8") : "";
 const sessions = new Map();
@@ -63,7 +60,7 @@ export const admin = createServer(async (req, res) => {
         ? { "content-security-policy": "frame-ancestors 'self' https://chatgpt.com" }
         : { "x-frame-options": "DENY" }),
       "content-type":
-        req.url === "/inbox.json"
+        code === 400 ? "text/plain; charset=utf-8" : req.url === "/inbox.json"
           ? "application/json"
           : "text/html; charset=utf-8",
     });
@@ -158,9 +155,18 @@ export const admin = createServer(async (req, res) => {
     }
     let events;
     try {
-      events = approved(cloud ? body.events : body, hosts);
-    } catch {
-      return finish(400);
+      let brands = seed.brands;
+      if (cloud) {
+        const {data, error} = await review(db, "load");
+        if (error) return finish(403);
+        if (data.revision !== body.revision) return finish(409);
+        brands = data.catalog.brands;
+      } else if (!Array.isArray(body)) {
+        brands = body.brands;
+      }
+      events = approved(Array.isArray(body) ? body : body.events, brands);
+    } catch (err) {
+      return finish(400, err instanceof TypeError ? "발행 목록 형식을 확인하세요." : err.message);
     }
     if (db) {
       const {data,error} = await review(db,"publish",body.revision,events);

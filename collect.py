@@ -1,5 +1,6 @@
 """Collect public promotion links into the local review inbox."""
 import argparse
+import monitor
 import json
 import re
 import time
@@ -106,9 +107,9 @@ def candidates(source, brands, page):
         path = urlsplit(url).path.lower()
         if re.search(r"goods_view|shopdetail|/goods/detail|^/(search|p|account|cscenter|raffle|workfootwear)|/kr/(help|membership)",path):
             continue
-        if brands[0][0] in ("노스페이스키즈","나이키키즈","크록스키즈","스케쳐스키즈") and not re.search("키즈|아동|주니어|kids",title+path,re.I):
+        if (source in OFFICIAL and brands[0][0] in ("휠라키즈","지프키즈","리키즈","커버낫키즈","베네통키즈") or brands[0][0] in ("노스페이스키즈","나이키키즈","크록스키즈","스케쳐스키즈")) and not re.search("키즈|아동|주니어|kids",title+path,re.I):
             continue
-        if len(brands)==1 and brands[0][1]=="A" and "/event/planning/" not in path:
+        if source not in OFFICIAL and len(brands)==1 and brands[0][1]=="A" and "/event/planning/" not in path:
             continue
         if source in LISTINGS:
             if not re.search(r"/(article|board|product|events?)(/|\.)", path):
@@ -145,6 +146,21 @@ def reason(error):
 def collect_host(group):
     origin, sources = group
     items, reports = [], []
+    if len(sources) == 1 and next(iter(sources)) in OFFICIAL:
+        url, brands = next(iter(sources.items()))
+        try:
+            page = Page()
+            page.feed(download(url))
+            page.close()
+            items = list(candidates(url, brands, page))
+            status = "일치 링크 없음" if page.links else "목록 판독 불가"
+        except Exception as error:
+            status = reason(error)
+        for brand, _ in brands:
+            count = sum(item["brand"] == brand for item in items)
+            reports.append((brand+" · 공식몰", "후보 발견" if count else status, count))
+        return items, reports
+
     # These eight B listings use a single direct request, without detail fetches.
     if len(sources) == 1 and next(iter(sources)) in LISTINGS:
         url, brands = next(iter(sources.items()))
@@ -227,12 +243,15 @@ def catalog():
 LISTINGS = {x["url"] for x in catalog() if x.get("listingOnly") and x["grade"] == "B"}
 
 
+OFFICIAL = {x["officialUrl"] for x in catalog() if x.get("officialUrl") and x["officialUrl"] != x["url"]}
+
+
 def sources():
     groups = defaultdict(lambda:defaultdict(list))
     for x in catalog():
         if x["grade"] in ("A","B"):
-            url = x["url"]
-            groups["https://"+urlsplit(url).netloc][url].append((x["brand"],x["grade"]))
+            for url in dict.fromkeys([x.get("officialUrl", x["url"]), x["url"]]):
+                groups["https://"+urlsplit(url).netloc][url].append((x["brand"],x["grade"]))
     return groups
 
 
@@ -241,6 +260,11 @@ def retain_daily_reports(groups, previous):
     done = {row[0]: row for row in previous}
     kept = []
     for sources_by_host in groups.values():
+        for url in OFFICIAL.intersection(sources_by_host):
+            labels = [brand+" · 공식몰" for brand, _ in sources_by_host[url]]
+            if all(label in done for label in labels):
+                kept.extend(done[label] for label in labels)
+                del sources_by_host[url]
         for url in LISTINGS.intersection(sources_by_host):
             brand = sources_by_host[url][0][0]
             if brand in done:
@@ -250,6 +274,7 @@ def retain_daily_reports(groups, previous):
 
 
 def collect():
+    monitor.run(download, NoRedirect)
     old = json.loads(FEED.read_text()) if FEED.exists() else {"items":[]}
     today = datetime.now(KST).date().isoformat()
     history = {x["id"]:x for x in old["items"] if (not x["end"] or x["end"]>=today) and (date.fromisoformat(today)-date.fromisoformat(x["found"])).days<7}

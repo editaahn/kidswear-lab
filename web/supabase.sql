@@ -7,7 +7,7 @@ create table kidsdeal.brands(position integer primary key, data jsonb not null);
 create table kidsdeal.events(position integer primary key, data jsonb not null);
 create table kidsdeal.history(
  revision bigint generated always as identity primary key,
- actor uuid check(actor is not null or operation='bootstrap'), saved_at timestamptz not null default now(),
+ actor uuid constraint history_actor_check check(actor is not null or operation='bootstrap'), saved_at timestamptz not null default now(),
  operation text not null, snapshot jsonb not null
 );
 create table public.calendar_events(
