@@ -16,8 +16,8 @@ test("관리자 발행부터 공개 캘린더와 판매처 연결과 발행 철�
   });
   await mkdir(join(dir, "web"));
   await mkdir(join(dir, "admin"));
-  await writeFile(join(dir, "admin/index.html"),
-    '<script id="seed">{"brands":[{"brand":"테스트브랜드","url":"https://shop.example.org"},{"brand":"다음브랜드","url":"https://shop.example.org"}],"events":[]}</script>');
+  await writeFile(join(dir, "admin/catalog.json"),
+    '{"brands":[{"brand":"테스트브랜드","url":"https://shop.example.org"},{"brand":"다음브랜드","url":"https://shop.example.org"}],"events":[]}');
   process.chdir(join(dir, "web"));
   for (const path of [".next", "node_modules", "next.config.mjs"])
     await symlink(join(root, path), path);

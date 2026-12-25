@@ -1,9 +1,28 @@
-import { deals } from "../lib/store";
-import { day } from "../lib/domain";
-import Calendar from "./calendar";
+import Calendar from "./public-calendar";
+import Office from "./office/Client";
 export const dynamic = "force-dynamic";
-export default async function Home() {
-  const today = day();
-  const events = (await deals()).filter((x) => !x.end || x.end >= today);
-  return <Calendar events={events} today={today} />;
+export default async function Home({
+  searchParams,
+}: {
+  searchParams: Promise<{ view?: string }>;
+}) {
+  const url = process.env.SUPABASE_URL || "",
+    key = process.env.SUPABASE_ANON_KEY || "";
+  const direct = process.env.KIDSDEAL_OFFICE === "preview";
+  if (
+    direct &&
+    (!/^https:\/\/[a-z0-9]+\.supabase\.co$/.test(url) ||
+      !/^sb_publishable_[\w-]+$/.test(key))
+  )
+    throw Error("운영실 공개 키 설정 오류");
+  if (process.env.KIDSDEAL_OFFICE && (await searchParams).view === "admin")
+    return (
+      <main className="wrap">
+        <Office
+          local={!process.env.SUPABASE_URL}
+          preview={direct ? { url, key } : undefined}
+        />
+      </main>
+    );
+  return <Calendar />;
 }

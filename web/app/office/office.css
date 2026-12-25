@@ -1,0 +1,134 @@
+body:has(.office) .wrap {
+  width: min(1360px, 94%);
+}
+.office {
+  padding: 32px 0 64px;
+  font-size: 15px;
+}
+.office h1 {
+  font-size: 28px;
+  font-weight: 850;
+}
+.office h2 {
+  font-size: 20px;
+  font-weight: 800;
+}
+.office .bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 16px 0;
+}
+.office nav {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+  margin: 26px 0;
+}
+.office button,
+.office input,
+.office select,
+.office textarea {
+  padding: 9px 12px;
+  border: 1px solid #dedbd5;
+  background: white;
+  border-radius: 12px;
+  min-width: 0;
+}
+.office button {
+  font-weight: 700;
+}
+.office button:hover {
+  border-color: var(--grape);
+}
+.office button.primary,
+.office button[aria-pressed="true"] {
+  background: var(--grape);
+  color: white;
+}
+.office nav button {
+  text-align: left;
+  padding: 16px;
+  border-radius: 18px;
+}
+.office strong {
+  display: block;
+  font-size: 26px;
+}
+.office small {
+  display: block;
+  color: #716761;
+  font-size: 14px;
+}
+.office a {
+  color: var(--grape);
+  font-weight: 700;
+}
+.office .sheet,
+.office .login {
+  border: 1px solid #e4ded7;
+  background: white;
+  border-radius: 20px;
+  overflow: auto;
+}
+.office table {
+  width: 100%;
+  text-align: left;
+  min-width: 970px;
+}
+.office td,
+.office th {
+  padding: 16px 12px;
+  border-bottom: 1px solid #eeeae7;
+}
+.office td:nth-child(2) {
+  width: 30%;
+}
+.office td:last-child {
+  width: 28%;
+}
+.office th {
+  background: #f6f1fa;
+}
+.office tr:hover {
+  background: #fffaf1;
+}
+.office td button {
+  padding: 7px 9px;
+  font-size: 14px;
+}
+.office .login {
+  max-width: 440px;
+  padding: 32px;
+  margin: 6vh auto;
+}
+.office .login button {
+  width: 100%;
+  margin-top: 10px;
+}
+.office dialog {
+  width: min(540px, 94vw);
+  max-height: 92dvh;
+}
+.office label {
+  display: grid;
+  gap: 4px;
+  font-weight: 700;
+  margin: 12px 0;
+}
+.office label > * {
+  font-weight: 500;
+}
+.office [role="alert"],
+.office [role="status"] {
+  color: #843858;
+}
+@media (max-width: 750px) {
+  .office nav {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .office .bar input {
+    width: 100%;
+  }
+}

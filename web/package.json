@@ -7,11 +7,11 @@
     "dev": "next dev",
     "build": "next build --webpack",
     "start": "next start",
-    "admin": "node --env-file-if-exists=.env.local admin-server.mjs",
+    "admin": "node --env-file-if-exists=.env.local preview.mjs --local",
     "demo": "KIDSDEAL_DEMO=1 next dev",
     "notify": "node --env-file-if-exists=.env.local notify.mjs",
     "test:integration": "node --test tests/integration/*.mjs",
-    "admin:dev": "node --watch --env-file-if-exists=.env.local admin-server.mjs --live"
+    "admin:dev": "node --watch --env-file-if-exists=.env.local preview.mjs --local --live"
   },
   "type": "module",
   "dependencies": {

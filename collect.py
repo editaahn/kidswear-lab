@@ -236,8 +236,7 @@ def collect_host(group):
 
 
 def catalog():
-    seed = (ADMIN/"index.html").read_text().split('id="seed">',1)[1].split("</script>",1)[0]
-    return json.loads(seed)["brands"]
+    return json.loads((ADMIN / "catalog.json").read_text(encoding="utf-8"))["brands"]
 
 
 LISTINGS = {x["url"] for x in catalog() if x.get("listingOnly") and x["grade"] == "B"}
