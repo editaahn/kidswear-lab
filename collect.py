@@ -272,9 +272,7 @@ def retain_daily_reports(groups, previous):
     return kept
 
 
-def collect():
-    monitor.run(download, NoRedirect)
-    old = json.loads(FEED.read_text()) if FEED.exists() else {"items":[]}
+def scan(old):
     today = datetime.now(KST).date().isoformat()
     history = {x["id"]:x for x in old["items"] if (not x["end"] or x["end"]>=today) and (date.fromisoformat(today)-date.fromisoformat(x["found"])).days<7}
     reports = []
@@ -290,10 +288,16 @@ def collect():
                 identity = json.dumps([x["brand"],x["url"],x["start"] or x["title"]],ensure_ascii=False)
                 history[identity] = dict(x,id=identity,found=today)
     result = dict(time=datetime.now(KST).strftime("%Y-%m-%d %H:%M"),items=list(history.values()),reports=reports)
+    return result
+
+
+def collect():
+    monitor.run(download, NoRedirect)
+    result = scan(json.loads(FEED.read_text()) if FEED.exists() else {"items":[]})
     tmp = FEED.with_suffix(".tmp")
     tmp.write_text(json.dumps(result,ensure_ascii=False))
     tmp.replace(FEED)
-    print(result["time"],len(history),reports,flush=True)
+    print(result["time"],len(result["items"]),result["reports"],flush=True)
 
 
 if __name__ == "__main__":

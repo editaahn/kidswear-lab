@@ -62,6 +62,7 @@ def public_url(url):
 
 
 def check(rows, download, close):
+    deferred = 0
     results = {}
     for row in rows:
         try:
@@ -72,7 +73,9 @@ def check(rows, download, close):
             if results[url] and close(row, results[url]):
                 print("자동 종료", row["id"], results[url])
         except Exception as exc:
-            print("종료 확인 보류", row["id"], type(exc).__name__)
+            deferred += 1
+            print("종료 확인 보류", type(exc).__name__)
+    return deferred
 
 
 def run(download, no_redirect):

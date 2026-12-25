@@ -1,0 +1,30 @@
+name: Daily Kidsdeal collection
+on:
+  schedule:
+    - cron: '0 21 * * *' # 06:00 Asia/Seoul
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/daily-collection.yml']
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: daily-kidsdeal
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    if: github.repository == 'editaahn/kidswear-lab' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - name: Run offline tests
+        run: python3 -m unittest discover -s tests
+      - name: Check active promotions and queue new candidates
+        run: python3 daily.py
