@@ -29,7 +29,7 @@ npm start -- --hostname 127.0.0.1
 2. 운영실과 웹의 `web/.env.local`에 SUPABASE_URL과 SUPABASE_ANON_KEY(프로젝트 publishable 키)를 설정하고 재시작한다. 서버용 비밀 키는 필요 없다. 공개 웹에는 SITE_URL도 지정한다.
 3. Supabase Auth에 이메일 인증을 완료한 비밀번호 계정을 준비한다. DB 관리자가 `insert into kidsdeal.operators(email) values ('admin@example.org') on conflict do nothing;`의 예시 주소를 운영자 주소로 바꾸어 실행한다. 허용 목록에서 제거하면 다음 검수 요청부터 차단된다.
 4. `npm run admin`을 실행하고 http://127.0.0.1:8044 에서 로그인한다. 세션은 서버 메모리에 최대 한 시간 유지된다. 로컬 서버는 루프백에서만 요청을 받는다. 브라우저 JSON 백업과 복원은 로컬 파일 모드에서만 지원한다.
-5. 로그인한 운영실이 열려 있으면 수집 파일을 매분 읽어 새 후보를 DB에 저장한다. 창이 닫힌 동안에는 파일에만 쌓인다. 검수 변경은 저장 즉시 반영되고 공개하려면 승인 목록을 발행한다. 보류 또는 공개 내용이 바뀐 행사는 저장할 때 기존 공개본이 내려간다. 다른 운영자가 먼저 저장했다면 새로고침하고 다시 검수한다.
+5. GitHub Actions가 새 후보를 DB에 저장한다. 운영실은 목록을 갱신하며, 로컬 파일 모드에서만 inbox.json을 병합한다. 검수 변경은 저장 즉시 반영되고 공개하려면 승인 목록을 발행한다. 보류 또는 공개 내용이 바뀐 행사는 저장할 때 기존 공개본이 내려간다. 다른 운영자가 먼저 저장했다면 새로고침하고 다시 검수한다.
 6. 비공개 kidsdeal 스키마의 brands, events, history, operators는 직접 조회를 차단한다. history는 초기 이관과 이후 저장·발행 시점의 전체 목록을 보존한다. 공개 calendar_events에는 공개 필드만 저장하고 한국 시간으로 종료된 행사는 제외한다.
 
 - 행사 카드는 판매처 페이지를 새 탭에서 열고 공유 버튼도 해당 주소를 공유한다. 알림은 공개 여부를 확인한 뒤 판매처로 연결하고, 종료·철회 시 홈으로 이동한다.
@@ -65,4 +65,4 @@ Node.js 24에서 `web` 디렉터리로 이동해 `npm run build` 후 `npm run te
 
 기본 스키마 설치 후 `web/open-periods.sql`을 한 번 적용한다. 운영 환경에서는 배포 전 RLS 변경과 별도 수집기 RPC 권한을 확인한다. 기존 클라이언트에서 종료일 없는 행사를 누락할 수 있으므로 운영실을 새로고침한다.
 
-수집기 전용 임의 키(32바이트 이상)를 안전하게 생성해 수집 환경의 MONITOR_SECRET 또는 Git에서 제외된 web/.env.monitor에 저장한다. 운영 DB에는 같은 문자열의 UTF-8 SHA-256 결과만 kidsdeal.monitor_key의 digest에 bytea로 저장한다(singleton은 true). 원문 키를 브라우저에 전달하지 않는다. 공개 API 키만으로는 종료 권한이 없다. 자동 종료는 Supabase 연동 모드에서만 지원한다. 수집기 실행과 별개로 키 교체 시 두 장소를 함께 갱신한다.
+로컬에서 별도로 종료 검사를 실행할 경우 수집기 전용 임의 키(32바이트 이상)를 안전하게 생성해 수집 환경의 MONITOR_SECRET 또는 Git에서 제외된 web/.env.monitor에 저장한다. 운영 DB에는 같은 문자열의 UTF-8 SHA-256 결과만 kidsdeal.monitor_key의 digest에 bytea로 저장한다(singleton은 true). 원문 키를 브라우저에 전달하지 않는다. 공개 API 키만으로는 종료 권한이 없다. 자동 종료는 Supabase 연동 모드에서만 지원한다. 수집기 실행과 별개로 키 교체 시 두 장소를 함께 갱신한다.

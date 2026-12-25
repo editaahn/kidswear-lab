@@ -127,6 +127,12 @@ export default function Office({
   const db = snapshot?.catalog;
   async function sync() {
     if (!db) return;
+    if (!local) {
+      const latest = await api<Snapshot>("load");
+      if (latest.revision !== snapshot?.revision) set(latest);
+      say("최신 검수 목록을 확인했습니다.");
+      return;
+    }
     const feed = await api<Feed>("inbox.json");
     report(feed);
     const next = merge(db, feed),
@@ -254,8 +260,13 @@ export default function Office({
           승인 목록 발행
         </button>
         <button disabled={busy} onClick={() => void run(sync)}>
-          수집 결과 읽기
+          {local ? "수집 결과 읽기" : "검수 목록 새로고침"}
         </button>
+        {!local && (
+          <a href="https://github.com/editaahn/kidswear-lab/actions/workflows/daily-collection.yml" target="_blank" rel="noopener noreferrer">
+            일일 수집 기록 ↗
+          </a>
+        )}
         <small role="status">{busy ? "처리 중…" : message}</small>
       </div>
       {feed && (
