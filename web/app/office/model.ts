@@ -13,6 +13,7 @@ export type Feed = {
 };
 export const checks = [
   "미확인",
+  "보류",
   "확인 완료",
   "행사 없음",
   "조건 미확인",
@@ -60,15 +61,29 @@ export function update(db: Catalog, edit: Edit, form: FormData) {
         .map(shop)
         .join("\n"),
     });
-  } else if (mode === "확인 기록")
-    Object.assign(next.brands[i], v, { checked: day() });
-  else {
+  } else if (mode === "확인 기록") {
+    const row = next.brands[i];
+    if (row.requestKey) {
+      const url = safe(v.officialUrl);
+      if ((v.officialUrl || v.state === "확인 완료") && !url.startsWith("https://"))
+        throw Error("공식몰 HTTPS 주소를 확인하세요.");
+      v.officialUrl = url;
+      v.grade = v.state === "확인 완료" ? "B" : "C";
+      if (v.state === "미확인") {
+        delete row.tested;
+        row.memo = "공식몰 수집 테스트 대기";
+      }
+    }
+    Object.assign(row, v, { checked: v.state === "미확인" ? "" : day() });
+  } else {
     if (v.brand === "나이키") v.brand = "나이키키즈";
     v.url = safe(v.url);
     if (!v.brand || !v.url || !v.title)
       throw Error("브랜드, 행사명과 유효한 주소를 입력하세요.");
     if (v.start && !v.end && v.kind === "기간 한정") v.kind = "종료일 미정";
     if (v.end && v.start > v.end) throw Error("종료일을 확인하세요.");
+    if (db.brands.some(b => b.brand === v.brand && b.requestKey && b.state !== "확인 완료"))
+      throw Error("브랜드 검수를 먼저 완료하세요.");
     if (v.state === "승인") {
       v.publicId = edit.item.publicId || crypto.randomUUID();
       v.verified = day();

@@ -125,6 +125,7 @@ export default function Office({
     }
   }
   const db = snapshot?.catalog;
+  const waiting = snapshot?.requests?.filter(r => !db?.brands.some(b => b.brand === r.name));
   async function sync() {
     if (!db) return;
     if (!local) {
@@ -142,7 +143,7 @@ export default function Office({
   }
   useEffect(() => {
     if (!db || busy || edit) return;
-    const timer = setInterval(() => void run(sync), 60000);
+    const timer = setInterval(() => void run(sync), 60 * 60 * 1000);
     return () => clearInterval(timer);
   }, [db, busy, edit]);
   function login(e: React.FormEvent<HTMLFormElement>) {
@@ -269,13 +270,13 @@ export default function Office({
         )}
         <small role="status">{busy ? "처리 중…" : message}</small>
       </div>
-      {!local && (
+      {!local && (!waiting || waiting.length > 0) && (
         <details>
-          <summary>브랜드 추가 요청 · {snapshot?.requests ? snapshot.requests.length + "건" : "조회 실패"}</summary>
-          {!snapshot?.requests ? <p>검수 목록을 새로고침해 주세요.</p> :
-            snapshot.requests.length === 0 ? <p>접수된 요청이 없습니다.</p> :
+          <summary>일일 테스트 등록 대기 · {waiting ? waiting.length + "건" : "조회 실패"}</summary>
+          {!waiting ? <p>검수 목록을 새로고침해 주세요.</p> :
+            waiting.length === 0 ? <p>접수된 요청이 없습니다.</p> :
             <ul style={{maxHeight: 320, overflow: "auto"}}>
-              {snapshot.requests.map(row => (
+              {waiting.map(row => (
                 <li key={row.name} className="flex justify-between gap-3 py-2 border-b">
                   <strong style={{overflowWrap: "anywhere"}}>{row.name}</strong>
                   <time dateTime={row.created_at}>{new Date(row.created_at).toLocaleString("ko-KR", {timeZone: "Asia/Seoul", dateStyle:"short", timeStyle:"short"})}</time>

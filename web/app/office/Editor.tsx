@@ -150,7 +150,7 @@ export default function Editor({
               <input
                 required
                 name="officialUrl"
-                defaultValue={x.officialUrl || x.url}
+                defaultValue={x.officialUrl || x.candidate || x.url}
               />
             </label>
             {area("sellers", "추가 판매처 URL · 한 줄에 하나씩")}
@@ -161,6 +161,10 @@ export default function Editor({
         ) : (
           <>
             <p>{x.memo}</p>
+            {x.requestKey && <>
+              <label>공식몰 URL<input name="officialUrl" defaultValue={x.officialUrl || x.candidate || ""} /></label>
+              <small>미확인으로 저장하면 다음 일일 수집 때 테스트합니다. 확인 완료 시 B등급으로 등록하고 공개합니다.</small>
+            </>}
             {select("state", "확인 결과", checks)}
             {area("note", "운영 메모")}
           </>

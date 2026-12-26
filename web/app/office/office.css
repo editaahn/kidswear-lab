@@ -82,7 +82,7 @@ body:has(.office) .wrap {
   padding: 16px 12px;
   border-bottom: 1px solid #eeeae7;
 }
-.office td:nth-child(2) {
+.office td.memo {
   width: 30%;
 }
 .office td:last-child {

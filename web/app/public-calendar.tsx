@@ -1,3 +1,4 @@
+import { createClient } from "@supabase/supabase-js";
 import { readFile } from "node:fs/promises";
 import { deals, demo } from "../lib/store";
 import { day } from "../lib/domain";
@@ -10,6 +11,11 @@ export default async function Home() {
   const registered: string[] = demo
     ? []
     : catalog.brands.map((b: { brand: string }) => b.brand);
+  if (!demo && process.env.SUPABASE_URL && process.env.SUPABASE_ANON_KEY) {
+    const db = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_ANON_KEY);
+    const {data} = await db.rpc("reviewed_brand_names");
+    if (Array.isArray(data)) registered.push(...data);
+  }
   return (
     <>
       <Calendar
