@@ -61,7 +61,7 @@ class CollectorTests(unittest.TestCase):
             origin = "https://" + collect.urlsplit(url).netloc
             group = collect.sources()[origin]
             with patch.object(collect,"download",return_value=(
-                '<a href="/event/detail.html?id=1">12월 카드사 프로모션</a>'
+                '<a href="/event/detail.html?id=1">겨울 아우터 30% 할인</a>'
                 '<a href="/article/event/2">할인 쿠폰 당첨자 발표</a>'
             )) as get:
                 items,_ = collect.collect_host((origin,group))
@@ -78,3 +78,35 @@ class CollectorTests(unittest.TestCase):
         previous = [(x["brand"],"HTTP 503",0) for x in collect.catalog() if x.get("listingOnly")]
         self.assertCountEqual(collect.retain_daily_reports(groups,previous),previous)
         self.assertFalse(any(url in collect.LISTINGS for g in groups.values() for url in g))
+
+    def test_navigation_and_editorial_are_not_promotions(self):
+        for brand, path, title in [
+            ("에뜨와", "/myshop/coupon/coupon.html", "쿠폰"),
+            ("에뜨와", "/board/기획전/2/", "기획전"),
+            ("에뜨와", "/event/event.html", "이벤트/쿠폰"),
+            ("에뜨와", "/category/겨울/370/", "자세히보기"),
+            ("에뜨와", "/board/공지사항/1/", "고객센터"),
+            ("노스페이스키즈", "/event/view/1", "키즈 겨울 아이템"),
+            ("노스페이스키즈", "/event/view/2", "키즈 다운 자켓 착용 FOLLOW YOUR FLOW"),
+            ("노스페이스키즈", "/event/view/3", "키즈 신학기 가방 기획전"),
+            ("테스트", "/event/view/4", "면 100% 티셔츠"),
+            ("테스트", "/event/view/7", "최대 10% 적립"),
+            ("테스트", "/event/view/8", "할인 상품 전체보기"),
+            ("테스트", "/event/view/5", "12월 카드사 프로모션"),
+            ("테스트", "/sale", "키즈 SALE"),
+            ("테스트", "/event/view/6", "친구 추가 시 3,000원 할인"),
+            ("테스트", "/product/detail.html", "겨울 패딩 30% 할인"),
+        ]:
+            with self.subTest(title=title):
+                page = collect.Page()
+                page.links = [(path, title)]
+                self.assertFalse(list(collect.candidates("https://shop.invalid/", [(brand,"B")], page)))
+
+    def test_named_sale_and_quantified_offer(self):
+        page = collect.Page()
+        page.links = [("/event/view/1", "키즈 겨울 시즌오프"),
+                      ("/event/view/2", "키즈 패딩 기획전 최대 40%"),
+                      ("/event/view/3", "키즈 10% 쿠폰"),
+                      ("/event/view/4", "성인 겨울 특가")]
+        rows = list(collect.candidates("https://shop.invalid/", [("노스페이스키즈","B")], page))
+        self.assertEqual([r["title"] for r in rows], [t for _, t in page.links[:3]])

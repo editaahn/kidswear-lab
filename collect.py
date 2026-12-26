@@ -10,7 +10,7 @@ from datetime import date, datetime, timedelta, timezone
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.error import HTTPError
-from urllib.parse import urljoin, urlsplit
+from urllib.parse import unquote, urljoin, urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 from urllib.robotparser import RobotFileParser
 
@@ -20,7 +20,32 @@ KST = timezone(timedelta(hours=9))
 BOT = "Kidsdeal"
 ALIASES = dict(zip(["탑텐키즈","폴햄키즈","프로젝트키즈","네파키즈","비키즈","리키즈","지프키즈"],
                    ["toptenkids","polhamkids","projectkids","nepakids","bekiz","leekids","jeepkids"]))
-PROMO = re.compile(r"기획전|할인|특가|세일|시즌오프|쿠폰|기간한정|[0-9]%|sale|/special/|/shop/exhibit/|event_sale|plan_view|/promotion/view|/event/planning/|/_exh/|/event/view/", re.I)
+# URL paths identify where to look, never whether the link offers a discount.
+NON_OFFER = re.compile(
+    r"당첨자|리뷰|종료|발표|공지사항|고객센터|장바구니|마이쿠폰|쿠폰내역|쿠폰함|"
+    r"친구\s*추가|회원\s*가입|첫\s*구매|카플친|할인\s*(?:제외|불가|안내)|정상가만|"
+    r"할인율\s*순|다운로드\s*센터|적립률|무료배송\s*쿠폰", re.I)
+SALE = re.compile(
+    r"할인|특가|세일|시즌\s*(?:오프|off)|(?<![a-z])(?:sale|clearance)(?![a-z])|"
+    r"균일가|반값|가격\s*인하|1\s*\+\s*1", re.I)
+GENERIC = re.compile(r"행사|기획전|이벤트|프로모션|혜택|쿠폰|전체|모음|보기|바로가기|키즈|kids|상품|카테고리|다운로드|받기|선택|정렬|목록|더보기", re.I)
+
+
+def promotion(title, path):
+    if NON_OFFER.search(title) or re.search(
+        r"/(?:myshop|mypage|login|coupon|cart|customer|notice)(?:[./]|$)|공지사항|"
+        r"/board/기획전/\d+/?$|/event/event\.html$", unquote(path), re.I
+    ):
+        return False
+    # A percentage alone may describe fabric composition, points or size.
+    if re.search(r"(?:최대|추가|최고|up\s*to)\s*~?\s*[1-9]\d?\s*%(?!\s*(?:적립|캐시백|환급))|"
+                 r"(?<!\d)(?:[1-9]\d?\s*%|[1-9][\d,]*\s*만?원)\s*(?:할인|쿠폰|off)", title, re.I):
+        return True
+    if not SALE.search(title):
+        return False
+    # Reject menu labels such as 'SALE', '키즈 할인 기획전' and '할인 쿠폰'.
+    subject = GENERIC.sub("", SALE.sub("", title))
+    return bool(re.search(r"[가-힣a-z0-9]", subject, re.I))
 
 
 class Page(HTMLParser):
@@ -75,16 +100,6 @@ def compact(text):
     return re.sub(r"\s+", "", text.lower())
 
 
-def relevant(brand,title):
-    if brand == "내셔널지오그래픽키즈":
-        return bool(re.search(r"할인|쿠폰|특가|세일|얼리버드|카플친|[0-9]%|sale",title,re.I))
-    if brand == "블랙야크키즈":
-        return bool(re.search(r"할인|쿠폰|특가|세일|[0-9]%|시즌 off",title,re.I))
-    if brand in ("프렌치캣","티파니","핑크드래곤"):
-        return bool(re.search(r"할인|쿠폰|특가|세일|sale",title,re.I))
-    return title != "키즈"
-
-
 def clean(title):
     return re.sub(r"kv_banner_\d+|<br\s*/?>|이벤트 배너 이미지", " ", title,flags=re.I).strip()
 
@@ -105,27 +120,23 @@ def candidates(source, brands, page):
         if urlsplit(url)[:2] != urlsplit(source)[:2] or url == source:
             continue
         path = urlsplit(url).path.lower()
-        if re.search(r"goods_view|shopdetail|/goods/detail|^/(search|p|account|cscenter|raffle|workfootwear)|/kr/(help|membership)",path):
+        if re.search(r"goods_view|shopdetail|/goods/detail|/product/(?!project[.])|^/(search|p/|account|cscenter|raffle|workfootwear)|/kr/(help|membership)",path):
             continue
         if (source in OFFICIAL and brands[0][0] in ("휠라키즈","지프키즈","리키즈","커버낫키즈","베네통키즈") or brands[0][0] in ("노스페이스키즈","나이키키즈","크록스키즈","스케쳐스키즈")) and not re.search("키즈|아동|주니어|kids",title+path,re.I):
             continue
         if source not in OFFICIAL and len(brands)==1 and brands[0][1]=="A" and "/event/planning/" not in path:
             continue
-        if source in LISTINGS:
-            if not re.search(r"/(article|board|product|events?)(/|\.)", path):
-                continue
-            if re.search("당첨자|리뷰|종료|발표|공지사항|마이쿠폰", title):
-                continue
-            if not re.search(r"할인|쿠폰|특가|혜택|프로모션|세일|\d+%|증정|시즌오프|sale",title,re.I):
-                continue
-        elif not PROMO.search(title+" "+path) or re.search("mypage|login|장바구니|쿠폰내역", url+title, re.I):
+        if source in LISTINGS and not re.search(r"/(article|board|product|events?)(/|\.)", path):
+            continue
+        title = clean(title)[:150]
+        if not promotion(title, path):
             continue
         for brand, grade in brands:
             if len(brands)>1 and not any(compact(n) in compact(title) for n in (brand, ALIASES.get(brand,brand))):
                 continue
-            if relevant(brand,title) and (brand,url) not in seen:
+            if (brand,url) not in seen:
                 seen.add((brand,url))
-                yield dict(brand=brand, grade=grade, title=clean(title)[:150], url=url, start="", end="", memo="기간과 할인 조건 확인 필요")
+                yield dict(brand=brand, grade=grade, title=title, url=url, start="", end="", memo="기간과 할인 조건 확인 필요")
 
 
 def period(text):
