@@ -7,6 +7,14 @@ export function openPush() {
   const db = new DatabaseSync(".alerts/local.sqlite3");
   db.exec(`CREATE TABLE IF NOT EXISTS vapid (id INTEGER PRIMARY KEY, pub TEXT, priv TEXT);
  CREATE TABLE IF NOT EXISTS subscriptions (endpoint TEXT PRIMARY KEY,auth TEXT NOT NULL,p256dh TEXT NOT NULL,created TEXT DEFAULT CURRENT_TIMESTAMP);`);
+  if (
+    !db
+      .prepare(
+        "select 1 from pragma_table_info('subscriptions') where name='preferences'",
+      )
+      .get()
+  )
+    db.exec("alter table subscriptions add column preferences text");
   if (!db.prepare("select id from vapid where id=1").get()) {
     const keys = generateVAPIDKeys();
     db.prepare("insert or ignore into vapid values(1,?,?)").run(

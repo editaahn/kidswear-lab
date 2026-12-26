@@ -30,10 +30,6 @@ self.addEventListener("push", (event) => {
 });
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  event.waitUntil(
-    fetch("/api/v1/events/" + encodeURIComponent(event.notification.data), {cache: "no-store"})
-      .then(res => res.ok ? res.json() : null)
-      .then(deal => self.clients.openWindow(deal?.url?.startsWith("https://") ? deal.url : "/"))
-      .catch(() => self.clients.openWindow("/")),
-  );
+  const id=event.notification.data;
+  event.waitUntil(self.clients.openWindow(/^[a-f0-9-]{36}$/.test(id)?"/#event-"+id:"/"));
 });

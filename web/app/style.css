@@ -357,3 +357,31 @@ dialog::backdrop {
 }
 .sale-filter { display:inline-flex; align-items:center; gap:7px; margin-left:auto; font-size:14px; font-weight:600; cursor:pointer; min-height:40px }
 .sale-filter input { width:17px; height:17px; accent-color:#75448d }
+article:target {outline:3px solid var(--grape);scroll-margin:60px}
+.push-options {margin:18px 0}
+.push-options legend {font-weight:800;margin-bottom:7px}
+.push-options label {display:flex;align-items:center;gap:7px;min-height:36px;cursor:pointer}
+.push-options input {accent-color:var(--grape);width:18px;height:18px}
+.push-options details {background:#faf5fe;border-radius:14px;padding:10px 12px;margin-top:8px}
+.push-options summary {cursor:pointer;color:var(--grape);font-weight:700}
+.push-brands {max-height:155px;overflow:auto;display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.push-brands button {background:white;border:1px solid #dedbd5;padding:6px 10px;border-radius:20px;font-size:14px}
+.push-brands button[aria-pressed=true]{background:var(--grape);color:white}
+.schedule {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 18px;
+  font-weight: 800;
+}
+.schedule select {
+  display: block;
+  width: 100%;
+  margin-top: 8px;
+  padding: 10px;
+  border: 1px solid #ded9d4;
+  border-radius: 12px;
+  font-weight: 600;
+  background: white;
+}
+.schedule select:disabled { opacity: .55; }

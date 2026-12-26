@@ -1,3 +1,4 @@
+import { validPreferences } from "../../../lib/alerts";
 import { openPush, validSubscription } from "../../../lib/push";
 import { demo } from "../../../lib/store";
 export const dynamic = "force-dynamic";
@@ -31,15 +32,40 @@ export async function POST(req: Request) {
     const match = " where endpoint=? and auth=? and p256dh=?";
     if (input.action === "remove")
       db.prepare("delete from subscriptions" + match).run(...args);
-    else if (input.action === "add")
-      db.prepare(
-        "insert or ignore into subscriptions(endpoint,auth,p256dh) values(?,?,?)",
-      ).run(...args);
-    else if (input.action !== "status")
+    else if (input.action === "add" || input.action === "update") {
+      const p = input.preferences;
+      if (!validPreferences(p)) return new Response(null, { status: 400 });
+      const value = JSON.stringify({
+        scope: p.scope,
+        brands: p.scope === "favorites" ? p.brands : [],
+        fresh: p.fresh,
+        closing: p.closing,
+        frequency: p.frequency,
+        hour: p.hour,
+      });
+      if (input.action === "add")
+        db.prepare(
+          "insert into subscriptions(endpoint,auth,p256dh,preferences) values(?,?,?,?) on conflict(endpoint) do update set preferences=excluded.preferences where subscriptions.auth=excluded.auth and subscriptions.p256dh=excluded.p256dh",
+        ).run(...args, value);
+      else
+        db.prepare("update subscriptions set preferences=?" + match).run(
+          value,
+          ...args,
+        );
+    } else if (input.action !== "status")
       return new Response(null, { status: 400 });
-    return Response.json({
-      active: !!db.prepare("select 1 from subscriptions" + match).get(...args),
-    });
+    const row = db
+      .prepare("select preferences from subscriptions" + match)
+      .get(...args);
+    return Response.json(
+      {
+        active: !!row,
+        preferences: row?.preferences
+          ? JSON.parse(String(row.preferences))
+          : null,
+      },
+      { headers: { "Cache-Control": "no-store" } },
+    );
   } finally {
     db.close();
   }

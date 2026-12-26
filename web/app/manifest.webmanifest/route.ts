@@ -1,6 +1,7 @@
 import type { MetadataRoute } from "next";
-export default function manifest(): MetadataRoute.Manifest {
+function manifest(): MetadataRoute.Manifest {
   return {
+    id: "/",
     name: "꼬마핏 · 아동복 할인 캘린더",
     short_name: "꼬마핏",
     lang: "ko",
@@ -15,4 +16,12 @@ export default function manifest(): MetadataRoute.Manifest {
       type: "image/png",
     })),
   };
+}
+
+export const dynamic = "force-static";
+
+export function GET() {
+  return Response.json(manifest(), {
+    headers: { "Content-Type": "application/manifest+json" },
+  });
 }

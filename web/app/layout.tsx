@@ -6,7 +6,7 @@ export const metadata = {
   title: "꼬마핏 · 아동복 할인 캘린더",
   description: "아이 옷 할인 소식을 브랜드별로 모아보세요.",
   appleWebApp: { capable: true, title: "꼬마핏" },
-  icons: { apple: "/192.png" },
+  icons: { icon: "/192.png", apple: "/192.png" },
   robots: demo ? { index: false } : undefined,
 };
 export const viewport = {
@@ -17,6 +17,9 @@ export const viewport = {
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="ko">
+      <head>
+        <link rel="manifest" href="/manifest.webmanifest" crossOrigin="use-credentials" />
+      </head>
       <body>{children}</body>
     </html>
   );

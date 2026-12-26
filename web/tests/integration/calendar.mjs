@@ -61,13 +61,34 @@ test("관리자 발행부터 공개 캘린더와 판매처 연결과 발행 철�
   const api = "/api/v1/events";
   const detail = "/events/" + event.id;
   try {
+    const subscription = { endpoint:"https://fcm.googleapis.com/fcm/send/test",keys:{auth:"a".repeat(22),p256dh:"b".repeat(87)} };
+    const preferences = {scope:"favorites",brands:["다음브랜드"],fresh:true,closing:false,frequency:"weekdays",hour:14};
+    const push = async (action,settings) => {
+      const response = await fetch(site+"/api/push",{method:"POST",headers:{"sec-fetch-site":"same-origin","content-type":"application/json"},body:JSON.stringify({action,subscription,preferences:settings})});
+      assert.equal(response.status,200);
+      return response.json();
+    };
+    assert.equal((await push("add",preferences)).active,true);
+    assert.deepEqual((await push("status")).preferences,preferences);
+    assert.deepEqual((await push("update",{...preferences,scope:"all",closing:true})).preferences.brands,[]);
+    assert.equal((await push("remove")).active,false);
     await publish([event], 403, "https://foreign.example.org");
     assert.deepEqual(JSON.parse(await get(api)), []);
     await publish([event, future]);
     for (const invalid of [{ state: "보류" }, { end: "" }, { start: shift(today,-1), end: shift(today,-1) }])
       await publish([{ ...event, title: "HIDDEN_TITLE", ...invalid }], 400);
     await publish([event, event], 400);
-    assert.match(await get("/"), /오늘 마감/);
+    const home = await get("/");
+    assert.match(home, /오늘 마감/);
+    const links = home.match(/<link [^>]*rel="manifest"[^>]*>/gi);
+    assert.equal(links?.length, 1);
+    assert.match(links[0], /crossorigin="use-credentials"/i);
+    const manifest = await fetch(site + "/manifest.webmanifest");
+    assert.match(manifest.headers.get("content-type"), /application\/manifest\+json/);
+    const appInfo = await manifest.json();
+    assert.equal(appInfo.display, "standalone");
+    assert.equal(appInfo.start_url, "/");
+    assert.deepEqual(appInfo.icons.map(icon => icon.sizes), ["192x192", "512x512"]);
     assert.match(await get("/week"), /WINTER_OFFER/);
     const page = await get("/week");
     assert.match(page, /패딩 20% 할인/);

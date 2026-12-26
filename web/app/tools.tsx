@@ -1,17 +1,46 @@
 "use client";
 import { useEffect, useState } from "react";
 import { Bell, BellRing, Share2, X } from "lucide-react";
+import type { Preferences } from "../lib/alerts";
 type Prompt = Event & { prompt: () => Promise<void> };
-async function sync(action: string, subscription: PushSubscription) {
+async function sync(
+  action: string,
+  subscription: PushSubscription,
+  preferences?: Preferences,
+) {
   const res = await fetch("/api/push", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ action, subscription }),
+    body: JSON.stringify({ action, subscription, preferences }),
   });
   if (!res.ok) throw Error();
-  return (await res.json()).active as boolean;
+  return (await res.json()) as {
+    active: boolean;
+    preferences: Preferences | null;
+  };
 }
-export function Tools() {
+const defaults: Preferences = {
+  scope: "favorites",
+  brands: [],
+  fresh: true,
+  closing: false,
+  frequency: "daily",
+  hour: 10,
+};
+export function Tools({
+  brands,
+  likes,
+  saveLikes,
+}: {
+  brands: string[];
+  likes: string[];
+  saveLikes: (names: string[]) => void;
+}) {
+  const [saved, remember] = useState<Preferences>(defaults),
+    [draft, edit] = useState<Preferences>(defaults);
+  const [syncError, setSyncError] = useState(false);
+  const empty = draft.scope === "favorites" && !draft.brands.length;
+  const noType = !draft.fresh && !draft.closing;
   const [open, show] = useState(false),
     [installed, done] = useState(false);
   const [prompt, ask] = useState<Prompt | null>(null);
@@ -21,6 +50,35 @@ export function Tools() {
     [key, setKey] = useState(""),
     [busy, wait] = useState(false);
   const [reg, register] = useState<ServiceWorkerRegistration>();
+  useEffect(() => {
+    if (
+      !reg ||
+      !active ||
+      saved.scope !== "favorites" ||
+      busy ||
+      JSON.stringify(likes) === JSON.stringify(saved.brands)
+    )
+      return;
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      try {
+        const sub = await reg.pushManager.getSubscription();
+        const next = { ...saved, brands: likes };
+        if (!sub || !(await sync("update", sub, next)).active) throw Error();
+        if (!cancelled) {
+          remember(next);
+          setSyncError(false);
+        }
+      } catch {
+        if (!cancelled) setSyncError(true);
+      }
+    }, 350);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [likes, reg, active, saved, busy]);
+
   useEffect(() => {
     const isIOS =
       /iPhone|iPad|iPod/.test(navigator.userAgent) ||
@@ -70,7 +128,22 @@ export function Tools() {
         return;
       }
       const existing = await r.pushManager.getSubscription();
-      if (existing) setActive(await sync("status", existing));
+      if (existing) {
+        const status = await sync("status", existing);
+        if (status.active) {
+          const current = status.preferences ?? {
+            ...defaults,
+            scope: "all" as const,
+            frequency: "instant" as const,
+          };
+          remember(current);
+          setActive(true);
+          edit({
+            ...current,
+            brands: JSON.parse(localStorage.getItem("kidsdeal.likes") || "[]"),
+          });
+        }
+      }
       setKey((await response.json()).pub);
       register(r);
     }
@@ -82,12 +155,12 @@ export function Tools() {
       removeEventListener("beforeinstallprompt", capture);
     };
   }, []);
-  async function change() {
+  async function change(remove = false) {
     if (!reg || busy) return;
     wait(true);
     note("");
     try {
-      if (active) {
+      if (remove) {
         const sub = await reg.pushManager.getSubscription();
         if (sub) {
           await sync("remove", sub);
@@ -96,7 +169,10 @@ export function Tools() {
         setActive(false);
         note("이 기기의 알림을 해제했어요.");
       } else {
-        const permission = await Notification.requestPermission();
+        const permission =
+          Notification.permission === "granted"
+            ? "granted"
+            : await Notification.requestPermission();
         if (permission !== "granted") {
           note(
             permission === "denied"
@@ -111,9 +187,12 @@ export function Tools() {
             userVisibleOnly: true,
             applicationServerKey: key,
           }));
-        if (!(await sync("add", sub))) throw Error();
+        if (!(await sync("add", sub, draft)).active) throw Error();
+        if (draft.scope === "favorites") saveLikes(draft.brands);
+        remember(draft);
+        setSyncError(false);
         setActive(true);
-        note("알림 신청을 완료했어요.");
+        note(active ? "알림 설정을 저장했어요." : "알림 신청을 완료했어요.");
       }
     } catch {
       note("알림 설정을 변경하지 못했어요. 브라우저 권한과 연결을 확인하세요.");
@@ -125,12 +204,21 @@ export function Tools() {
     <>
       <button
         className="pill alerts"
-        onClick={() => show(true)}
+        onClick={() => {
+          edit({ ...saved, brands: likes });
+          if (reg) note("");
+          show(true);
+        }}
         aria-haspopup="dialog"
       >
         {active ? <BellRing size={17} /> : <Bell size={17} />}
         {active ? "알림 설정" : "알림 받기"}
       </button>
+      {syncError && (
+        <small role="alert">
+          관심 브랜드를 동기화하지 못했어요. 알림 설정을 다시 저장해 주세요.
+        </small>
+      )}
       {open && (
         <dialog
           aria-labelledby="notify-heading"
@@ -166,22 +254,118 @@ export function Tools() {
             </>
           ) : (
             <>
+              <fieldset className="push-options" disabled={busy}>
+                <legend>알림 대상</legend>
+                <div className="flex gap-3 flex-wrap">
+                  {(["favorites", "all"] as const).map((scope) => (
+                    <label key={scope}>
+                      <input
+                        type="radio"
+                        name="scope"
+                        checked={scope === draft.scope}
+                        onChange={() => edit({ ...draft, scope })}
+                      />
+                      {scope === "favorites" ? "관심 브랜드" : "모든 브랜드"}
+                    </label>
+                  ))}
+                </div>
+                {draft.scope === "favorites" && (
+                  <details open>
+                    <summary>
+                      관심 브랜드 선택 · {draft.brands.length}개
+                    </summary>
+                    <div className="push-brands">
+                      {brands.map((b) => (
+                        <button
+                          key={b}
+                          aria-pressed={draft.brands.includes(b)}
+                          onClick={() =>
+                            edit({
+                              ...draft,
+                              brands: draft.brands.includes(b)
+                                ? draft.brands.filter((x) => x !== b)
+                                : [...draft.brands, b],
+                            })
+                          }
+                        >
+                          {b}
+                        </button>
+                      ))}
+                    </div>
+                  </details>
+                )}
+              </fieldset>
+              <fieldset className="push-options" disabled={busy}>
+                <legend>알림 종류</legend>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={draft.fresh}
+                    onChange={(e) =>
+                      edit({ ...draft, fresh: e.target.checked })
+                    }
+                  />
+                  새로운 할인 행사
+                </label>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={draft.closing}
+                    onChange={(e) =>
+                      edit({ ...draft, closing: e.target.checked })
+                    }
+                  />
+                  행사 종료 하루 전
+                </label>
+              </fieldset>
+              <div className="schedule">
+                <label>알림 빈도
+                  <select value={draft.frequency ?? "instant"} onChange={e =>
+                    edit({...draft, frequency: e.target.value as Preferences["frequency"], hour: draft.hour ?? 10})}>
+                    <option value="instant">수시</option>
+                    <option value="daily">매일</option>
+                    <option value="weekdays">평일</option>
+                    <option value="weekends">주말</option>
+                  </select>
+                </label>
+                <label>알림 시간 (한국)
+                  <select disabled={!draft.frequency || draft.frequency === "instant"}
+                    value={!draft.frequency || draft.frequency === "instant" ? "" : draft.hour}
+                    onChange={e => edit({...draft, hour: Number(e.target.value)})}>
+                    <option disabled value="">발송 시점</option>
+                    {Array.from({length: 24}, (_, h) =>
+                      <option key={h} value={h}>{h < 12 ? "오전" : "오후"} {h % 12 || 12}시</option>)}
+                  </select>
+                </label>
+              </div>
+              {noType && <p>알림 종류를 하나 이상 선택해 주세요.</p>}
               <p>
-                꼬마핏에서 선정한 할인 행사 소식을 이 기기로 보내 드려요. 구독
-                주소와 인증 정보는 알림 발송에 사용하며 해제하면 삭제합니다.
+                이 기기의 구독 정보와 알림 설정을 발송에 사용하며, 해제하면
+                서버에서 삭제합니다.
               </p>
               {reg && (
-                <button
-                  className="primary w-full"
-                  disabled={busy}
-                  onClick={change}
-                >
-                  {busy
-                    ? "처리 중…"
-                    : active
-                      ? "알림 해제"
-                      : "할인 소식 수신에 동의하고 신청"}
-                </button>
+                <>
+                  <button
+                    className="primary w-full"
+                    disabled={busy || empty || noType}
+                    onClick={() => change()}
+                  >
+                    {busy
+                      ? "처리 중…"
+                      : active
+                        ? "설정 저장"
+                        : "할인 소식 수신에 동의하고 신청"}
+                  </button>
+                  {active && (
+                    <button
+                      className="w-full mt-3 underline"
+                      disabled={busy}
+                      onClick={() => change(true)}
+                    >
+                      알림 해제
+                    </button>
+                  )}
+                </>
               )}
               <p role="status">
                 {message || (!reg ? "알림 지원 여부를 확인하고 있어요." : "")}
@@ -194,13 +378,14 @@ export function Tools() {
                     ask(null);
                   }}
                 >
-                  홈 화면에도 추가하기
+                  홈 화면에 추가
                 </button>
               )}
               {!installed && !prompt && (
-                <small>
-                  홈 화면에 추가하려면 브라우저의 설치 메뉴를 이용하세요.
-                </small>
+                <details>
+                  <summary className="pill w-full cursor-pointer">홈 화면에 추가</summary>
+                  <p>브라우저 메뉴(⋮)에서 ‘앱 설치’ 또는 ‘홈 화면에 추가’를 선택해 주세요. 메뉴가 없다면 Chrome에서 열어 주세요.</p>
+                </details>
               )}
             </>
           )}
@@ -209,10 +394,18 @@ export function Tools() {
     </>
   );
 }
-export function Share({ copy = false, url: link, title }: { copy?: boolean; url?: string; title?: string }) {
+export function Share({
+  copy = false,
+  url: link,
+  title,
+}: {
+  copy?: boolean;
+  url?: string;
+  title?: string;
+}) {
   const [status, set] = useState("");
   async function share() {
-    const url = link ?? (location.origin + location.pathname);
+    const url = link ?? location.origin + location.pathname;
     if (!copy && navigator.share) {
       try {
         await navigator.share({ title: title ?? document.title, url });
@@ -229,9 +422,14 @@ export function Share({ copy = false, url: link, title }: { copy?: boolean; url?
     }
   }
   return (
-    <button className={link ? "card-share" : "pill"} onClick={share}
-      aria-label={title ? title + " 공유하기" : undefined}>
-      <span className="sr-only" role="status">{status}</span>
+    <button
+      className={link ? "card-share" : "pill"}
+      onClick={share}
+      aria-label={title ? title + " 공유하기" : undefined}
+    >
+      <span className="sr-only" role="status">
+        {status}
+      </span>
       <Share2 size={17} />
       {status || (copy ? "링크 복사" : "공유")}
     </button>
