@@ -31,6 +31,7 @@ test("운영자 인증, 세션 격리, 변경 충돌, 로그아웃", async (t) =
       res.writeHead(403);
       return res.end(JSON.stringify({ code: "42501", message: "forbidden" }));
     }
+    if (req.url.startsWith("/rest/v1/rpc/list_brand_requests")) return res.end(JSON.stringify([{name:"가상브랜드",created_at:"2026-01-01T00:00:00Z"}]));
     if (body.op === "save" && body.expected !== 1) {
       res.writeHead(409);
       return res.end(JSON.stringify({ code: "PT409", message: "stale" }));
@@ -72,6 +73,7 @@ test("운영자 인증, 세션 격리, 변경 충돌, 로그아웃", async (t) =
   assert.match(header, /HttpOnly; SameSite=Strict/);
   const cookie = header.split(";")[0];
   const snapshot = await (await request("/load", cookie)).json();
+  assert.equal(snapshot.requests[0].name, "가상브랜드");
   assert.equal(snapshot.catalog.note, "</script>PRIVATE");
   assert.equal((await request("/office/inbox.json", cookie)).status, 401);
   assert.equal(

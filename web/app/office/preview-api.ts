@@ -90,6 +90,10 @@ export function previewApi({ url, key }: PreviewConfig, expire: () => void) {
     }
     if (action === "load" && !data?.catalog)
       throw Error("검수 목록을 불러오지 못했습니다.");
+    if (action === "load") {
+      const result = await client.rpc("list_brand_requests");
+      return {...data, requests: result.data};
+    }
     return data;
   };
 }

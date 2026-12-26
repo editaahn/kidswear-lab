@@ -68,6 +68,8 @@ export const admin = createServer(async (req, res) => {
       ? await review(db, "load")
       : { data: { catalog: seed, revision: 0 } };
     if (error) return finish(error.code === "42501" ? 403 : 401);
+    if (req.url === "/load" && cloud)
+      data.requests = (await db.rpc("list_brand_requests")).data;
     if (req.url === "/load")
       return finish(
         200,

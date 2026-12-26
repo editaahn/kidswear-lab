@@ -1,4 +1,5 @@
 "use client";
+import BrandSearch from "./BrandSearch";
 import { Share, Tools } from "./tools";
 import { useState, useEffect } from "react";
 import {
@@ -211,7 +212,7 @@ export default function Calendar({
           </p>
         )}
         {open && (
-          <dialog
+          <dialog className="brand-picker"
             ref={(d) => {
               if (d && !d.open) d.showModal();
             }}
@@ -225,7 +226,7 @@ export default function Calendar({
               <X />
             </button>
             <h2>관심 브랜드 선택</h2>
-            {brands.map((b) => (
+            <BrandSearch brands={brands}>{(b) => (
               <div key={b} className="flex items-center justify-between py-2">
                 <button
                   aria-pressed={filter.includes(b)}
@@ -243,8 +244,8 @@ export default function Calendar({
                   <Heart fill={likes.includes(b) ? "#f5836a" : "none"} />
                 </button>
               </div>
-            ))}
-            <div className="flex justify-between">
+            )}</BrandSearch>
+            <div className="brand-actions">
               <button onClick={() => choose([])}>초기화</button>
               <button className="primary" onClick={() => show(false)}>
                 선택 완료

@@ -8,7 +8,7 @@ import List from "./List";
 import "./office.css";
 
 const key = "kidsdeal.admin.v1";
-type Snapshot = { catalog: Catalog; revision: number };
+type Snapshot = { requests?: {name: string; created_at: string}[] | null; catalog: Catalog; revision: number };
 export default function Office({
   local,
   preview,
@@ -117,7 +117,7 @@ export default function Office({
           catalog,
           revision: snapshot.revision,
         });
-        set({ catalog, revision: result.revision });
+        set({ ...snapshot, catalog, revision: result.revision });
       }
       say("저장했습니다.");
     } finally {
@@ -129,7 +129,7 @@ export default function Office({
     if (!db) return;
     if (!local) {
       const latest = await api<Snapshot>("load");
-      if (latest.revision !== snapshot?.revision) set(latest);
+      set(latest);
       say("최신 검수 목록을 확인했습니다.");
       return;
     }
@@ -221,7 +221,7 @@ export default function Office({
         revision: snapshot!.revision,
         ...(local ? { brands: db!.brands } : {}),
       });
-      if (!local) set({ catalog: db!, revision: result.revision });
+      if (!local) set({ ...snapshot, catalog: db!, revision: result.revision });
       say("발행 완료 · " + events.length + "건");
     });
   }
@@ -269,6 +269,21 @@ export default function Office({
         )}
         <small role="status">{busy ? "처리 중…" : message}</small>
       </div>
+      {!local && (
+        <details>
+          <summary>브랜드 추가 요청 · {snapshot?.requests ? snapshot.requests.length + "건" : "조회 실패"}</summary>
+          {!snapshot?.requests ? <p>검수 목록을 새로고침해 주세요.</p> :
+            snapshot.requests.length === 0 ? <p>접수된 요청이 없습니다.</p> :
+            <ul style={{maxHeight: 320, overflow: "auto"}}>
+              {snapshot.requests.map(row => (
+                <li key={row.name} className="flex justify-between gap-3 py-2 border-b">
+                  <strong style={{overflowWrap: "anywhere"}}>{row.name}</strong>
+                  <time dateTime={row.created_at}>{new Date(row.created_at).toLocaleString("ko-KR", {timeZone: "Asia/Seoul", dateStyle:"short", timeStyle:"short"})}</time>
+                </li>
+              ))}
+            </ul>}
+        </details>
+      )}
       {feed && (
         <details>
           <summary>수집 결과 · {feed.time}</summary>

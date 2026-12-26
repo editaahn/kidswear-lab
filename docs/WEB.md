@@ -68,3 +68,6 @@ Node.js 24에서 `web` 디렉터리로 이동해 `npm run build` 후 `npm run te
 기본 스키마 설치 후 `web/open-periods.sql`을 한 번 적용한다. 운영 환경에서는 배포 전 RLS 변경과 별도 수집기 RPC 권한을 확인한다. 기존 클라이언트에서 종료일 없는 행사를 누락할 수 있으므로 운영실을 새로고침한다.
 
 로컬에서 별도로 종료 검사를 실행할 경우 수집기 전용 임의 키(32바이트 이상)를 안전하게 생성해 수집 환경의 MONITOR_SECRET 또는 Git에서 제외된 web/.env.monitor에 저장한다. 운영 DB에는 같은 문자열의 UTF-8 SHA-256 결과만 kidsdeal.monitor_key의 digest에 bytea로 저장한다(singleton은 true). 원문 키를 브라우저에 전달하지 않는다. 공개 API 키만으로는 종료 권한이 없다. 자동 종료는 Supabase 연동 모드에서만 지원한다. 수집기 실행과 별개로 키 교체 시 두 장소를 함께 갱신한다.
+
+### 브랜드 추가 요청
+Supabase에 `web/brand-requests.sql`을 한 번 적용한다. 브랜드 목록 하단에서 검색 결과와 관계없이 추가 요청을 제출하면 `POST /api/brand-requests`가 등록 여부를 확인하고 같은 이름은 최초 한 건만 저장한다. 운영실의 ‘검수 목록 새로고침’으로 최신 요청을 불러온다. 요청은 검수 목록 및 공개 브랜드에 자동으로 추가되지 않는다.

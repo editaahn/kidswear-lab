@@ -61,6 +61,7 @@ test("관리자 발행부터 공개 캘린더와 판매처 연결과 발행 철�
   const api = "/api/v1/events";
   const detail = "/events/" + event.id;
   try {
+    assert.equal((await fetch(site+"/api/brand-requests",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({name:"   "})})).status,400);
     const subscription = { endpoint:"https://fcm.googleapis.com/fcm/send/test",keys:{auth:"a".repeat(22),p256dh:"b".repeat(87)} };
     const preferences = {scope:"favorites",brands:["다음브랜드"],fresh:true,closing:false,frequency:"weekdays",hour:14};
     const push = async (action,settings) => {

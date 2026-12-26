@@ -385,3 +385,51 @@ article:target {outline:3px solid var(--grape);scroll-margin:60px}
   background: white;
 }
 .schedule select:disabled { opacity: .55; }
+.brand-input {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border: 1px solid #ded9d4;
+  border-radius: 14px;
+  padding: 11px 14px;
+  margin: 14px 0;
+  color: var(--grape);
+}
+.brand-input:focus-within { outline: 2px solid var(--grape); }
+.brand-input input { flex: 1; min-width: 0; outline: none; color: #332e2a; font-size: 16px; }
+.brand-picker[open] {
+  display: flex;
+  flex-direction: column;
+  position: fixed;
+  height: min(680px, 85dvh);
+  max-height: 90dvh;
+  padding: 20px;
+}
+.brand-picker > button[aria-label="닫기"] {
+  position: absolute;
+  top: 20px;
+  right: 20px;
+}
+.brand-results {
+  flex: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 2px;
+}
+.brand-request {
+  color: #706962;
+  font-size: 14px;
+  font-weight: 500;
+  min-height: 44px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.brand-request:hover { color: var(--grape); }
+.brand-actions {
+  display: flex;
+  gap: 22px;
+  border-top: 1px solid #eee8e2;
+  padding-top: 14px;
+  align-items: center;
+}
+.brand-actions .primary { flex: 1; }
