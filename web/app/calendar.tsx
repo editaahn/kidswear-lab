@@ -120,7 +120,7 @@ export default function Calendar({
             <h1>이번 주 아이 옷 할인</h1>
             <p>관심 브랜드 할인 행사를 알림으로 받아보세요.</p>
           </div>
-          <img src="/pastel-puffer.png" width="1254" height="1254" alt="" />
+          <img src="/pastel-puffer.webp" width="768" height="768" alt="" />
         </section>
         <section className="dates">
           <div className="flex items-center justify-between gap-2">
