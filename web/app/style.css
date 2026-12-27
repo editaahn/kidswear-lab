@@ -433,3 +433,13 @@ article:target {outline:3px solid var(--grape);scroll-margin:60px}
   align-items: center;
 }
 .brand-actions .primary { flex: 1; }
+.permission-help {
+  margin-top: 16px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--lilac);
+  color: var(--grape);
+  line-height: 1.55;
+}
+.permission-help p { margin: 6px 0 0; color: #443d39; }
+.permission-help span { display: block; margin-top: 8px; font-size: 14px; }

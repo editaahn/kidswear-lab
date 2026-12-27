@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Bell, BellRing, Share2, X } from "lucide-react";
 import type { Preferences } from "../lib/alerts";
 type Prompt = Event & { prompt: () => Promise<void> };
@@ -53,6 +53,70 @@ export function Tools({
     [key, setKey] = useState(""),
     [busy, wait] = useState(false);
   const [reg, register] = useState<ServiceWorkerRegistration>();
+  const [blocked, setBlocked] = useState(false);
+  const [waiting, setWaiting] = useState(false);
+  const [androidChrome, setAndroidChrome] = useState(false);
+  const pending = useRef<((granted: boolean) => void) | null>(null);
+  const help = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open || !reg) return;
+    let disposed = false;
+    let status: PermissionStatus | undefined;
+    function refresh() {
+      const permission = Notification.permission;
+      setBlocked(permission === "denied");
+      if (permission === "granted") pending.current?.(true);
+    }
+    refresh();
+    navigator.permissions?.query({ name: "notifications" }).then((value) => {
+      if (disposed) return;
+      status = value;
+      status.addEventListener("change", refresh);
+      refresh();
+    }).catch(() => { /* Focus and visibility cover browsers without this query. */ });
+    window.addEventListener("focus", refresh);
+    document.addEventListener("visibilitychange", refresh);
+    const timer = waiting || blocked ? window.setInterval(refresh, 1000) : undefined;
+    return () => {
+      disposed = true;
+      clearInterval(timer);
+      status?.removeEventListener("change", refresh);
+      window.removeEventListener("focus", refresh);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [open, reg, waiting, blocked]);
+
+  useEffect(() => {
+    if (waiting) help.current?.scrollIntoView({ block: "nearest" });
+  }, [waiting]);
+
+  // Only the current, explicit application can resume after a settings change.
+  function requestAccess() {
+    if (Notification.permission === "granted") return Promise.resolve(true);
+    setWaiting(true);
+    return new Promise<boolean>((resolve) => {
+      function finish(granted: boolean) {
+        if (pending.current !== finish) return;
+        pending.current = null;
+        setWaiting(false);
+        resolve(granted);
+      }
+      pending.current = finish;
+      if (Notification.permission === "denied") return;
+      // Keep the browser prompt in the original click gesture.
+      try {
+        Notification.requestPermission().then((value) => {
+          if (pending.current !== finish) return;
+          if (value === "granted") finish(true);
+          else setBlocked(value === "denied");
+        }).catch(() => finish(false));
+      } catch {
+        finish(false);
+      }
+    });
+  }
+
   useEffect(() => {
     if (
       !reg ||
@@ -91,6 +155,7 @@ export function Tools({
       !!(navigator as Navigator & { standalone?: boolean }).standalone;
     const inKakao = /KAKAOTALK/i.test(navigator.userAgent) && !standalone;
     setKakao(inKakao);
+    setAndroidChrome(/Android/i.test(navigator.userAgent) && /Chrome\//.test(navigator.userAgent) && !/SamsungBrowser|EdgA|OPR/.test(navigator.userAgent));
     const url = new URL(location.href);
     if (url.searchParams.get("notify") === "1") {
       try {
@@ -133,12 +198,7 @@ export function Tools({
         );
         return;
       }
-      if (Notification.permission === "denied") {
-        note(
-          "알림이 차단되어 있어요. 브라우저의 사이트 설정에서 알림을 허용한 뒤 새로고침하세요.",
-        );
-        return;
-      }
+      setBlocked(Notification.permission === "denied");
       const r = await navigator.serviceWorker.ready;
       const response = await fetch("/api/push", { cache: "no-store" });
       if (!response.ok) {
@@ -171,6 +231,7 @@ export function Tools({
       note("알림 서비스에 연결하지 못했어요. 새로고침 후 다시 시도해 주세요."),
     );
     return () => {
+      pending.current?.(false);
       removeEventListener("appinstalled", installed);
       removeEventListener("beforeinstallprompt", capture);
     };
@@ -204,18 +265,8 @@ export function Tools({
         setActive(false);
         note("이 기기의 알림을 해제했어요.");
       } else {
-        const permission =
-          Notification.permission === "granted"
-            ? "granted"
-            : await Notification.requestPermission();
-        if (permission !== "granted") {
-          note(
-            permission === "denied"
-              ? "알림이 차단됐어요. 사이트 설정에서 알림을 허용해 주세요."
-              : "알림 신청을 취소했어요.",
-          );
-          return;
-        }
+        if (!(await requestAccess())) return;
+        setBlocked(false);
         const sub =
           (await reg.pushManager.getSubscription()) ??
           (await reg.pushManager.subscribe({
@@ -240,6 +291,7 @@ export function Tools({
     return new URL(location.pathname + "?notify=1", location.origin).href;
   }
   function closeAlerts() {
+    pending.current?.(false);
     if (kakao) {
       const url = new URL(location.href);
       url.searchParams.delete("notify");
@@ -372,24 +424,38 @@ export function Tools({
                   </select>
                 </label>
               </div>
-              <p>
-                이 기기의 구독 정보와 알림 설정을 발송에 사용하며, 해제하면
-                서버에서 삭제합니다.
-              </p>
+              {reg && (waiting || blocked) && (
+                <div ref={help} className="permission-help" role="status">
+                  <strong>{blocked ? "알림이 차단되어 있어요" : "알림 허용 창이 보이지 않나요?"}</strong>
+                  <p>
+                    {androidChrome && !installed
+                      ? "주소창 왼쪽의 종 아이콘이나 사이트 설정 아이콘을 누르세요. ‘권한’에서 ‘알림’을 찾아 ‘수신’ 또는 ‘허용’을 선택하세요."
+                      : ios || installed
+                        ? "기기 설정에서 꼬마핏의 알림을 허용해 주세요."
+                        : "브라우저의 사이트 설정에서 꼬마핏 알림을 허용해 주세요."}
+                  </p>
+                  {waiting && <span>허용하면 신청이 자동으로 이어져요.</span>}
+                </div>
+              )}
               {reg && (
                 <>
                   <button
-                    className="primary w-full"
+                    className="primary w-full mt-4"
                     disabled={busy || empty}
                     onClick={() => change()}
                   >
-                    {busy
+                    {waiting ? "알림 허용 대기 중" : busy
                       ? "처리 중…"
                       : active && !renew
                         ? "설정 저장"
                         : "할인 소식 수신에 동의하고 신청"}
                   </button>
-                  {active && canTest && (
+                  {waiting && (
+                    <button className="w-full mt-3 underline" onClick={() => pending.current?.(false)}>
+                      신청 취소
+                    </button>
+                  )}
+                  {active && canTest && !blocked && (
                     <button className="pill w-full mt-3" disabled={busy} onClick={testPush}>
                       이 기기로 테스트 알림 받기
                     </button>
