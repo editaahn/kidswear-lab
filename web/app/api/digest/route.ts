@@ -24,10 +24,14 @@ export async function POST(req: Request) {
       issuer,
       audience: new URL(origin).origin,
       algorithms: ["RS256"],
-      subject: "repo:" + repo + ":ref:" + ref,
+      clockTolerance: 10,
       maxTokenAge: "5m",
     });
     if (
+      payload.repository_id !== "1490940734" ||
+      payload.repository_owner_id !== "41330862" ||
+      payload.repository !== repo ||
+      payload.ref !== ref ||
       payload.workflow_ref !==
         repo + "/.github/workflows/web-push.yml@" + ref ||
       !["schedule", "workflow_dispatch"].includes(String(payload.event_name))
