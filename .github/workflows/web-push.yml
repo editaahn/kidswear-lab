@@ -10,11 +10,11 @@ concurrency:
   cancel-in-progress: false
 jobs:
   digest:
-    if: github.repository == 'editaahn/kidswear-lab' && github.ref == 'refs/heads/main' && vars.KKOMAFIT_ORIGIN != ''
+    if: github.repository == 'editaahn/kidswear-lab' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 3
     env:
-      SITE: ${{ vars.KKOMAFIT_ORIGIN }}
+      SITE: ${{ vars.KKOMAFIT_ORIGIN || 'https://kkomafit.vercel.app' }}
     steps:
       - name: Request a daily digest with a short-lived GitHub identity
         shell: bash

@@ -79,8 +79,8 @@ Supabase에 `web/brand-requests.sql`을 한 번 적용한다. 브랜드 목록 �
 
 ## Vercel 배포와 웹푸시
 
-- Vercel 프로젝트의 Root Directory는 `web`, 프레임워크는 Next.js, Node.js는 24.x를 사용한다. 운영실은 `/?view=admin`에서 기존 Supabase 계정으로 로그인한다.
+- CLI 배포는 `web` 디렉터리만 올린다. Git 연동 시 Root Directory는 `web`으로 설정한다. 프레임워크는 Next.js, Node.js는 24.x를 사용한다. 운영실은 `/?view=admin`에서 기존 Supabase 계정으로 로그인한다.
 - Production에 `SUPABASE_URL`, `SUPABASE_ANON_KEY`(sb_publishable_ 공개 키), `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `PUSH_TOKEN`을 설정한다. 개인키와 토큰은 서버 전용이다. 도메인은 `SITE_URL` 또는 Vercel의 `VERCEL_PROJECT_PRODUCTION_URL`로 정하며 이 주소로 접속해야 구독할 수 있다. 도메인이 달라지면 새로 구독한다.
 - 새 DB에서만 `web-push.sql`에 서버 토큰의 SHA-256 해시를 대입해 적용한다. 운영 DB에는 이미 적용되어 있다. 최초 공개 시각을 기록하며 기존 행사는 제외한다. 키와 구독은 배포마다 재생성하지 않는다. SQLite와 npm run digest는 로컬 전용이다.
-- GitHub Actions에서 `KKOMAFIT_ORIGIN`에 끝 슬래시 없는 HTTPS 운영 주소를 지정한다. web-push.yml이 15분 간격으로 GitHub OIDC 토큰을 받아 POST /api/digest를 호출한다. 워크플로 실행은 지연될 수 있다. 운영 주소가 없으면 작업을 건너뛴다.
+- GitHub Actions에서 `KKOMAFIT_ORIGIN`에 끝 슬래시 없는 HTTPS 운영 주소를 지정한다. web-push.yml이 15분 간격으로 GitHub OIDC 토큰을 받아 POST /api/digest를 호출한다. 워크플로 실행은 지연될 수 있다. 변수가 비어 있으면 https://kkomafit.vercel.app 을 사용한다.
 - 기본은 모의 실행이다. 실기기 테스트를 마친 뒤에만 `PUSH_LIVE=1`을 설정하고 재배포한다. 한 번에 최대 50개 구독을 처리하며 한국 시간으로 선택한 시각에 최근 24시간의 신규 할인만 하루 한 번 시도한다. 실패도 횟수에 포함한다. 해제 시 구독이 삭제된다.
