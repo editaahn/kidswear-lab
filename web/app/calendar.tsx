@@ -263,7 +263,18 @@ export default function Calendar({
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {items.map((x) => (
             <article id={"event-" + x.id} key={x.id}>
-              <div className="flex justify-between items-center">
+              <a href={x.url} target="_blank" rel="noopener noreferrer">
+                <span className="sr-only">판매처 행사 새 탭에서 열기 · </span>
+                <b className="brand">{x.brand}</b>
+                <h3>{x.title}</h3>
+                {x.terms && <p className="line-clamp-2">{x.terms}</p>}
+                <div className="flex items-center gap-2">
+                  <CalendarDays size={16} />
+                  {periodLabel(x, true)}
+                  <ArrowUpRight className="ml-auto" />
+                </div>
+              </a>
+              <div className="card-actions flex items-center">
                 {x.end === today ? (
                   <span className="tag last">오늘 마감</span>
                 ) : x.end === shift(today, 1) ? (
@@ -281,17 +292,6 @@ export default function Calendar({
                   />
                 </button>
               </div>
-              <a href={x.url} target="_blank" rel="noopener noreferrer">
-                <span className="sr-only">판매처 행사 새 탭에서 열기 · </span>
-                <b className="brand">{x.brand}</b>
-                <h3>{x.title}</h3>
-                {x.terms && <p className="line-clamp-2">{x.terms}</p>}
-                <div className="flex items-center gap-2">
-                  <CalendarDays size={16} />
-                  {periodLabel(x, true)}
-                  <ArrowUpRight className="ml-auto" />
-                </div>
-              </a>
             </article>
           ))}
         </div>

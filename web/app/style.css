@@ -193,13 +193,16 @@ em {
   font-style: normal;
 }
 article {
-  padding: 21px;
+  padding: 21px 21px 12px;
   box-shadow: 0 4px 10px #332e2b08;
 }
 article:hover {
   border-color: #c6a4d6;
 }
-article { position: relative; isolation: isolate; }
+article { position: relative; isolation: isolate; display: flex; flex-direction: column; }
+article > a { display: flex; flex-direction: column; flex: 1; }
+.card-actions { border-top: 1px solid #eeeae5; margin-top: 12px; padding-top: 8px; gap: 4px; }
+.card-actions button { min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; }
 article a::after {
   content: "";
   position: absolute;
@@ -244,7 +247,7 @@ article button:hover {
 }
 .brand {
   display: block;
-  margin: 15px 0 4px;
+  margin: 0 0 4px;
   font-size: 14px;
   color: #645f58;
 }
@@ -260,10 +263,10 @@ dialog p {
   color: #645f58;
 }
 article a p {
-  min-height: 47px;
+  margin-bottom: 0;
 }
 article a div {
-  border-top: 1px solid #eeeae5;
+  margin-top: auto;
   padding-top: 15px;
   font-size: 14px;
   font-weight: 600;
@@ -368,9 +371,6 @@ article:target {outline:3px solid var(--grape);scroll-margin:60px}
 .push-brands button {background:white;border:1px solid #dedbd5;padding:6px 10px;border-radius:20px;font-size:14px}
 .push-brands button[aria-pressed=true]{background:var(--grape);color:white}
 .schedule {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
   margin-top: 18px;
   font-weight: 800;
 }

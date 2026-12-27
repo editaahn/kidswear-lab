@@ -164,7 +164,7 @@ export default function List({
                   <b>{x.brand}</b>
                   <small>{tab ? x.found && "수집 " + x.grade : x.type}</small>
                 </td>
-                {tab && <td className="memo">
+                {tab !== 0 && <td className="memo">
                   {x.title}
                   <small>{x.memo}</small>
                   {status === "종료" && x.closeReason}
