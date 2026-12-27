@@ -6,7 +6,7 @@ export const metadata = {
   title: "꼬마핏 · 아동복 할인 캘린더",
   description: "아이 옷 할인 소식을 브랜드별로 모아보세요.",
   appleWebApp: { capable: true, title: "꼬마핏" },
-  icons: { icon: "/192.png", apple: "/192.png" },
+  icons: { icon: "/kkomafit-favicon.png", apple: "/kkomafit-180.png" },
   robots: demo ? { index: false } : undefined,
 };
 export const viewport = {

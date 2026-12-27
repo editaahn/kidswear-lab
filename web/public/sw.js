@@ -22,7 +22,7 @@ self.addEventListener("push", (event) => {
     event.waitUntil(
       self.registration.showNotification(title, {
         body,
-        icon: "/192.png",
+        icon: "/kkomafit-192.png",
         tag: id,
         data: id,
       }),
