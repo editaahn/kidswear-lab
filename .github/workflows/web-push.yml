@@ -1,0 +1,27 @@
+name: Kkomafit web push
+on:
+  schedule:
+    - cron: '7,22,37,52 * * * *'
+  workflow_dispatch:
+permissions:
+  id-token: write
+concurrency:
+  group: web-push
+  cancel-in-progress: false
+jobs:
+  digest:
+    if: github.repository == 'editaahn/kidswear-lab' && github.ref == 'refs/heads/main' && vars.KKOMAFIT_ORIGIN != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    env:
+      SITE: ${{ vars.KKOMAFIT_ORIGIN }}
+    steps:
+      - name: Request a daily digest with a short-lived GitHub identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$SITE" =~ ^https://[a-z0-9.-]+$ ]]
+          token=$(curl -fsS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            --get --data-urlencode "audience=$SITE" "$ACTIONS_ID_TOKEN_REQUEST_URL" | jq -er .value)
+          echo "::add-mask::$token"
+          curl --fail-with-body -sS --max-time 75 -X POST -H "Authorization: Bearer $token" "$SITE/api/digest"

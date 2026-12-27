@@ -8,14 +8,19 @@ export default async function Home({
 }) {
   const url = process.env.SUPABASE_URL || "",
     key = process.env.SUPABASE_ANON_KEY || "";
-  const direct = process.env.KIDSDEAL_OFFICE === "preview";
+  const direct =
+    process.env.KIDSDEAL_OFFICE === "preview" ||
+    process.env.VERCEL_ENV === "production";
   if (
     direct &&
     (!/^https:\/\/[a-z0-9]+\.supabase\.co$/.test(url) ||
       !/^sb_publishable_[\w-]+$/.test(key))
   )
     throw Error("운영실 공개 키 설정 오류");
-  if (process.env.KIDSDEAL_OFFICE && (await searchParams).view === "admin")
+  if (
+    (direct || process.env.KIDSDEAL_OFFICE) &&
+    (await searchParams).view === "admin"
+  )
     return (
       <main className="wrap">
         <Office

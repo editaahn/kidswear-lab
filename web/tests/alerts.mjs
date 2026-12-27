@@ -8,7 +8,7 @@ const prefs = {
   scope: "favorites",
   brands: ["테스트"],
   fresh: true,
-  closing: false,
+  closing: false, frequency:"daily", hour:10,
 };
 test("기존 구독은 전체 브랜드의 새 행사만 받는다", () => {
   assert.equal(matches(null, "기타", false), true);
@@ -19,7 +19,7 @@ test("대상과 알림 종류를 독립적으로 필터링한다", () => {
   assert.equal(matches(prefs, "기타", false), false);
   assert.equal(matches(prefs, "테스트", true), false);
   const all = { ...prefs, scope: "all", fresh: false, closing: true };
-  assert.equal(matches(all, "기타", true), true);
+  assert.equal(matches(all, "기타", true), false);
   assert.equal(matches(all, "테스트", false), false);
   assert.equal(matches({ ...all, fresh: true }, "기타", false), true);
   assert.equal(matches({ ...prefs, brands: [] }, "테스트", false), false);
@@ -47,14 +47,24 @@ test("푸시 클릭 시 외부 주소 대신 꼬마핏 카드로 이동한다", 
   assert.equal(url, "/");
 });
 
-test("한국 시간 토요일 자정부터 주말 설정 적용", () => {
-  const midnight = new Date("2026-12-25T15:00:00Z");
-  const schedule = {...prefs, frequency: "weekends", hour: 0};
-  assert.equal(due(schedule, midnight), true);
-  assert.equal(due({...schedule, frequency: "weekdays"}, midnight), false);
-  assert.equal(due({...schedule, hour: 1}, midnight), false);
-  assert.equal(due({...schedule, frequency: "daily"}, midnight), true);
-  assert.equal(due(prefs, midnight), true);
-  assert.equal(validPreferences({...schedule, hour: 24}), false);
-  assert.equal(validPreferences({...schedule, frequency: "invalid"}), false);
+test("신규 할인만 매일 한국 시간으로 발송한다", () => {
+  assert.equal(due(prefs, new Date("2026-12-25T01:00:00Z")), true);
+  assert.equal(due(prefs, new Date("2026-12-25T02:00:00Z")), false);
+  assert.equal(validPreferences({...prefs, closing:true}), false);
+  for (const frequency of ["instant","weekends","weekdays"]) {
+    assert.equal(validPreferences({...prefs, frequency}), false);
+  }
+  assert.equal(matches({...prefs,frequency:"weekdays"}, "테스트", false), false);
+});
+
+test("같은 날 구독별 중복 발송 방지", async () => {
+  const {DatabaseSync} = await import("node:sqlite");
+  const {claimDay} = await import("../lib/push.ts");
+  const db = new DatabaseSync(":memory:");
+  db.exec("create table subscriptions(endpoint text primary key,last_sent text); insert into subscriptions(endpoint) values ('a'),('b')");
+  assert.equal(claimDay(db,"a","2026-12-25"),true);
+  assert.equal(claimDay(db,"a","2026-12-25"),false);
+  assert.equal(claimDay(db,"b","2026-12-25"),true);
+  assert.equal(claimDay(db,"a","2026-12-26"),true);
+  db.close();
 });

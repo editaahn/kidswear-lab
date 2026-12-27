@@ -1,5 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
-import { readFile } from "node:fs/promises";
+import names from "../lib/brands.json";
 import { deals, demo } from "../lib/store";
 import { day } from "../lib/domain";
 import Calendar from "./calendar";
@@ -7,13 +7,13 @@ export const dynamic = "force-dynamic";
 export default async function Home() {
   const today = day();
   const events = (await deals()).filter((x) => !x.end || x.end >= today);
-  const catalog = JSON.parse(await readFile("../admin/catalog.json", "utf8"));
-  const registered: string[] = demo
-    ? []
-    : catalog.brands.map((b: { brand: string }) => b.brand);
+  const registered: string[] = demo ? [] : [...names];
   if (!demo && process.env.SUPABASE_URL && process.env.SUPABASE_ANON_KEY) {
-    const db = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_ANON_KEY);
-    const {data} = await db.rpc("reviewed_brand_names");
+    const db = createClient(
+      process.env.SUPABASE_URL,
+      process.env.SUPABASE_ANON_KEY,
+    );
+    const { data } = await db.rpc("reviewed_brand_names");
     if (Array.isArray(data)) registered.push(...data);
   }
   return (

@@ -25,3 +25,5 @@ web/*.tsbuildinfo
 web/.published*
 
 web/.alerts/
+
+.vercel/

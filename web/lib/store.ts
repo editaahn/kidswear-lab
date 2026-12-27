@@ -4,7 +4,11 @@ import { cache } from "react";
 import { day, shift, type Deal } from "./domain";
 
 export const demo = process.env.KIDSDEAL_DEMO === "1";
-export const origin = process.env.SITE_URL || "http://localhost:3000";
+export const origin =
+  process.env.SITE_URL ||
+  (process.env.VERCEL_PROJECT_PRODUCTION_URL
+    ? "https://" + process.env.VERCEL_PROJECT_PRODUCTION_URL
+    : "http://localhost:3000");
 export const deals = cache(async (): Promise<Deal[]> => {
   const now = day();
   if (demo)

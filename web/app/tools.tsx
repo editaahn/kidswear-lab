@@ -38,9 +38,12 @@ export function Tools({
 }) {
   const [saved, remember] = useState<Preferences>(defaults),
     [draft, edit] = useState<Preferences>(defaults);
+  const [canTest, setCanTest] = useState(false);
   const [syncError, setSyncError] = useState(false);
   const empty = draft.scope === "favorites" && !draft.brands.length;
-  const noType = !draft.fresh && !draft.closing;
+  const [kakao, setKakao] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [renew, setRenew] = useState(false);
   const [open, show] = useState(false),
     [installed, done] = useState(false);
   const [prompt, ask] = useState<Prompt | null>(null);
@@ -54,7 +57,7 @@ export function Tools({
     if (
       !reg ||
       !active ||
-      saved.scope !== "favorites" ||
+      renew || saved.scope !== "favorites" ||
       busy ||
       JSON.stringify(likes) === JSON.stringify(saved.brands)
     )
@@ -77,7 +80,7 @@ export function Tools({
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [likes, reg, active, saved, busy]);
+  }, [likes, reg, active, saved, busy, renew]);
 
   useEffect(() => {
     const isIOS =
@@ -86,6 +89,20 @@ export function Tools({
     const standalone =
       matchMedia("(display-mode: standalone)").matches ||
       !!(navigator as Navigator & { standalone?: boolean }).standalone;
+    const inKakao = /KAKAOTALK/i.test(navigator.userAgent) && !standalone;
+    setKakao(inKakao);
+    const url = new URL(location.href);
+    if (url.searchParams.get("notify") === "1") {
+      try {
+        const stored = JSON.parse(localStorage.getItem("kidsdeal.likes") || "[]");
+        if (Array.isArray(stored)) edit({...defaults, brands: stored.filter(b => typeof b === "string")});
+      } catch { /* Storage unavailable */ }
+      show(true);
+      if (!inKakao) {
+        url.searchParams.delete("notify");
+        history.replaceState(history.state, "", url);
+      }
+    }
     apple(isIOS);
     done(standalone);
     function capture(e: Event) {
@@ -99,6 +116,7 @@ export function Tools({
     addEventListener("appinstalled", installed);
     addEventListener("beforeinstallprompt", capture);
     async function init() {
+      if (inKakao) return;
       if (
         !isSecureContext ||
         !("serviceWorker" in navigator) ||
@@ -131,10 +149,10 @@ export function Tools({
       if (existing) {
         const status = await sync("status", existing);
         if (status.active) {
-          const current = status.preferences ?? {
-            ...defaults,
-            scope: "all" as const,
-            frequency: "instant" as const,
+          const old = status.preferences;
+          setRenew(!!old && (!old.fresh || old.frequency === "weekdays" || old.frequency === "weekends"));
+          const current: Preferences = {
+            ...defaults, scope: old?.scope ?? "all", brands: old?.brands ?? [], hour: old?.hour ?? 10
           };
           remember(current);
           setActive(true);
@@ -144,7 +162,9 @@ export function Tools({
           });
         }
       }
-      setKey((await response.json()).pub);
+      const config = await response.json();
+      setKey(config.pub);
+      setCanTest(!!config.canTest);
       register(r);
     }
     init().catch(() =>
@@ -155,6 +175,20 @@ export function Tools({
       removeEventListener("beforeinstallprompt", capture);
     };
   }, []);
+  async function testPush() {
+    if (!reg || busy) return;
+    wait(true);
+    try {
+      const sub = await reg.pushManager.getSubscription();
+      if (!sub) throw Error();
+      await sync("test",sub);
+      note("테스트 알림을 보냈어요. 이 기기의 알림을 확인해 주세요.");
+    } catch {
+      note("테스트 알림을 보내지 못했어요. 1분 뒤에도 실패하면 알림을 해제하고 다시 신청해 주세요.");
+    } finally {
+      wait(false);
+    }
+  }
   async function change(remove = false) {
     if (!reg || busy) return;
     wait(true);
@@ -166,6 +200,7 @@ export function Tools({
           await sync("remove", sub);
           await sub.unsubscribe();
         }
+        setRenew(false);
         setActive(false);
         note("이 기기의 알림을 해제했어요.");
       } else {
@@ -189,6 +224,7 @@ export function Tools({
           }));
         if (!(await sync("add", sub, draft)).active) throw Error();
         if (draft.scope === "favorites") saveLikes(draft.brands);
+        setRenew(false);
         remember(draft);
         setSyncError(false);
         setActive(true);
@@ -200,12 +236,29 @@ export function Tools({
       wait(false);
     }
   }
+  function notificationLink() {
+    return new URL(location.pathname + "?notify=1", location.origin).href;
+  }
+  function closeAlerts() {
+    if (kakao) {
+      const url = new URL(location.href);
+      url.searchParams.delete("notify");
+      history.replaceState(history.state, "", url);
+    }
+    setCopied(false);
+    show(false);
+  }
   return (
     <>
       <button
         className="pill alerts"
         onClick={() => {
           edit({ ...saved, brands: likes });
+          if (kakao) {
+            const url = new URL(location.href);
+            url.searchParams.set("notify", "1");
+            history.replaceState(history.state, "", url);
+          }
           if (reg) note("");
           show(true);
         }}
@@ -225,17 +278,30 @@ export function Tools({
           ref={(d) => {
             if (d && !d.open) d.showModal();
           }}
-          onClose={() => show(false)}
+          onClose={closeAlerts}
         >
           <button
             className="float-right"
             aria-label="닫기"
-            onClick={() => show(false)}
+            onClick={closeAlerts}
           >
             <X />
           </button>
           <h2 id="notify-heading">{active ? "알림 설정" : "할인 알림 받기"}</h2>
-          {ios && !installed ? (
+          {kakao ? (
+            <>
+              <p>휴대폰 브라우저에서 알림 설정을 이어가세요.</p>
+              <button className="primary w-full" onClick={() => {
+                location.href = "kakaotalk://web/openExternal?url=" + encodeURIComponent(notificationLink());
+              }}>외부 브라우저에서 열기</button>
+              <p>열리지 않으면 카카오톡 메뉴에서 ‘다른 브라우저로 열기’를 선택하거나 아래 링크를 복사해 주세요.</p>
+              <button className="pill w-full" onClick={async () => {
+                const link = notificationLink();
+                try { await navigator.clipboard.writeText(link); setCopied(true); }
+                catch { window.prompt("알림 설정 링크를 복사하세요.", link); }
+              }}>{copied ? "링크를 복사했어요" : "알림 설정 링크 복사"}</button>
+            </>
+          ) : ios && !installed ? (
             <>
               <p>
                 iOS 16.4 이상에서는 홈 화면에 추가한 웹 앱에서 알림을 받을 수
@@ -295,50 +361,17 @@ export function Tools({
                   </details>
                 )}
               </fieldset>
-              <fieldset className="push-options" disabled={busy}>
-                <legend>알림 종류</legend>
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={draft.fresh}
-                    onChange={(e) =>
-                      edit({ ...draft, fresh: e.target.checked })
-                    }
-                  />
-                  새로운 할인 행사
-                </label>
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={draft.closing}
-                    onChange={(e) =>
-                      edit({ ...draft, closing: e.target.checked })
-                    }
-                  />
-                  행사 종료 하루 전
-                </label>
-              </fieldset>
+              <p>새로운 할인 행사가 있는 날에만 하루 한 번 알려드려요.</p>
+              {renew && <p>기존 알림은 일시 중지됐어요. 매일 새 행사 알림을 받으려면 다시 동의해 주세요.</p>}
               <div className="schedule">
-                <label>알림 빈도
-                  <select value={draft.frequency ?? "instant"} onChange={e =>
-                    edit({...draft, frequency: e.target.value as Preferences["frequency"], hour: draft.hour ?? 10})}>
-                    <option value="instant">수시</option>
-                    <option value="daily">매일</option>
-                    <option value="weekdays">평일</option>
-                    <option value="weekends">주말</option>
-                  </select>
-                </label>
                 <label>알림 시간 (한국)
-                  <select disabled={!draft.frequency || draft.frequency === "instant"}
-                    value={!draft.frequency || draft.frequency === "instant" ? "" : draft.hour}
+                  <select disabled={busy} value={draft.hour}
                     onChange={e => edit({...draft, hour: Number(e.target.value)})}>
-                    <option disabled value="">발송 시점</option>
                     {Array.from({length: 24}, (_, h) =>
                       <option key={h} value={h}>{h < 12 ? "오전" : "오후"} {h % 12 || 12}시</option>)}
                   </select>
                 </label>
               </div>
-              {noType && <p>알림 종류를 하나 이상 선택해 주세요.</p>}
               <p>
                 이 기기의 구독 정보와 알림 설정을 발송에 사용하며, 해제하면
                 서버에서 삭제합니다.
@@ -347,15 +380,20 @@ export function Tools({
                 <>
                   <button
                     className="primary w-full"
-                    disabled={busy || empty || noType}
+                    disabled={busy || empty}
                     onClick={() => change()}
                   >
                     {busy
                       ? "처리 중…"
-                      : active
+                      : active && !renew
                         ? "설정 저장"
                         : "할인 소식 수신에 동의하고 신청"}
                   </button>
+                  {active && canTest && (
+                    <button className="pill w-full mt-3" disabled={busy} onClick={testPush}>
+                      이 기기로 테스트 알림 받기
+                    </button>
+                  )}
                   {active && (
                     <button
                       className="w-full mt-3 underline"

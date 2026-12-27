@@ -63,7 +63,7 @@ test("관리자 발행부터 공개 캘린더와 판매처 연결과 발행 철�
   try {
     assert.equal((await fetch(site+"/api/brand-requests",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({name:"   "})})).status,400);
     const subscription = { endpoint:"https://fcm.googleapis.com/fcm/send/test",keys:{auth:"a".repeat(22),p256dh:"b".repeat(87)} };
-    const preferences = {scope:"favorites",brands:["다음브랜드"],fresh:true,closing:false,frequency:"weekdays",hour:14};
+    const preferences = {scope:"favorites",brands:["다음브랜드"],fresh:true,closing:false,frequency:"daily",hour:14};
     const push = async (action,settings) => {
       const response = await fetch(site+"/api/push",{method:"POST",headers:{"sec-fetch-site":"same-origin","content-type":"application/json"},body:JSON.stringify({action,subscription,preferences:settings})});
       assert.equal(response.status,200);
@@ -71,7 +71,7 @@ test("관리자 발행부터 공개 캘린더와 판매처 연결과 발행 철�
     };
     assert.equal((await push("add",preferences)).active,true);
     assert.deepEqual((await push("status")).preferences,preferences);
-    assert.deepEqual((await push("update",{...preferences,scope:"all",closing:true})).preferences.brands,[]);
+    assert.deepEqual((await push("update",{...preferences,scope:"all",closing:false})).preferences.brands,[]);
     assert.equal((await push("remove")).active,false);
     await publish([event], 403, "https://foreign.example.org");
     assert.deepEqual(JSON.parse(await get(api)), []);

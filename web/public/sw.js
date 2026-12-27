@@ -18,7 +18,7 @@ self.addEventListener("fetch", (e) => {
 });
 self.addEventListener("push", (event) => {
   const { id, title, body } = event.data.json();
-  if (/^[a-f0-9-]{36}$/.test(id))
+  if (id === "test" || /^[a-f0-9-]{36}$/.test(id))
     event.waitUntil(
       self.registration.showNotification(title, {
         body,
