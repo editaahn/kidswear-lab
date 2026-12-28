@@ -1,16 +1,18 @@
 """Collect public promotion links into the local review inbox."""
 import argparse
-import monitor
 import json
+import monitor
 import re
+import socket
+import ssl
 import time
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta, timezone
 from html.parser import HTMLParser
 from pathlib import Path
-from urllib.error import HTTPError
-from urllib.parse import unquote, urljoin, urlsplit
+from urllib.error import HTTPError, URLError
+from urllib.parse import quote, unquote, urljoin, urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 from urllib.robotparser import RobotFileParser
 
@@ -85,6 +87,7 @@ class NoRedirect(HTTPRedirectHandler):
 
 
 def download(url):
+    url = quote(url, safe=":/?@!$&'()*+,;=%~-._")
     req = Request(url, headers={"User-Agent": BOT + "/1.0"})
     with build_opener(NoRedirect).open(req, timeout=12) as response:
         raw = response.read(6_000_001)
@@ -106,31 +109,45 @@ def clean(title):
 
 def candidates(source, brands, page):
     seen = set()
+    page.stats = stats = defaultdict(int)
     for href, title in page.links:
-        if not title or href.startswith("#"):
+        title = clean(title)
+        if not title:
+            stats["unlabelled"] += 1
+            continue
+        if href.startswith("#"):
             continue
         if href.lower().startswith("javascript:"):
             match = re.search(r"exhibitNo\s*:\s*['\"](\d+)['\"]", href)
             if not match or urlsplit(source).hostname != "www.digital-akplaza.com":
                 continue
             href = "/shop/exhibit/" + match[1]
-        url = urljoin(source, href).split("#")[0]
+        try:
+            url = urljoin(source, href).split("#")[0]
+            parsed = urlsplit(url)
+        except ValueError:
+            stats["invalid"] += 1
+            continue
         if url.startswith("http://happylandmall.com/"):
             url = url.replace("http://happylandmall.com/", "https://www.happylandmall.com/")
-        if urlsplit(url)[:2] != urlsplit(source)[:2] or url == source:
+            parsed = urlsplit(url)
+        if parsed[:2] != urlsplit(source)[:2] or url == source:
             continue
-        path = urlsplit(url).path.lower()
+        path = parsed.path.lower()
         if re.search(r"goods_view|shopdetail|/goods/detail|/product/(?!project[.])|^/(search|p/|account|cscenter|raffle|workfootwear)|/kr/(help|membership)",path):
             continue
+        stats["internal"] += 1
         if (source in OFFICIAL and brands[0][0] in ("휠라키즈","지프키즈","리키즈","커버낫키즈","베네통키즈") or brands[0][0] in ("노스페이스키즈","나이키키즈","크록스키즈","스케쳐스키즈")) and not re.search("키즈|아동|주니어|kids",title+path,re.I):
             continue
         if source not in OFFICIAL and len(brands)==1 and brands[0][1]=="A" and "/event/planning/" not in path:
             continue
         if source in LISTINGS and not re.search(r"/(article|board|product|events?)(/|\.)", path):
             continue
-        title = clean(title)[:150]
+        stats["scope"] += 1
+        title = title[:150]
         if not promotion(title, path):
             continue
+        stats["offers"] += 1
         for brand, grade in brands:
             if len(brands)>1 and not any(compact(n) in compact(title) for n in (brand, ALIASES.get(brand,brand))):
                 continue
@@ -148,44 +165,58 @@ def period(text):
     return "", ""
 
 
+def no_match(page):
+    if not page.links:
+        return "목록 판독 불가 · 링크 0"
+    stats = page.stats
+    if stats["offers"]:
+        stage = "할인 링크에 해당 브랜드명 없음"
+    elif stats["scope"]:
+        stage = "링크 문구에 유효한 할인 근거 없음"
+    elif stats["internal"]:
+        stage = "키즈·행사 경로 조건 불일치"
+    else:
+        stage = "판정 가능한 내부 링크 없음"
+    return (f"후보 없음 · {stage} (전체 {len(page.links)}, 설명 없음 {stats['unlabelled']}, "
+            f"주소 오류 {stats['invalid']}, 범위 통과 {stats['scope']}, 할인 {stats['offers']})")
+
+
 def reason(error):
     if isinstance(error, HTTPError):
         return f"HTTP {error.code}"
-    return "조회 보류" if isinstance(error, PermissionError) else "조회 오류"
+    if isinstance(error, URLError):
+        error = error.reason
+    if isinstance(error, PermissionError):
+        return "조회 보류"
+    if isinstance(error, TimeoutError):
+        return "응답 시간 초과"
+    if isinstance(error, socket.gaierror):
+        return "DNS 조회 실패"
+    if isinstance(error, ssl.SSLError):
+        return "TLS 연결 실패"
+    if isinstance(error, ValueError) and str(error) == "large response":
+        return "응답 크기 초과"
+    return "조회 오류 · " + type(error).__name__
 
 
 def collect_host(group):
     origin, sources = group
     items, reports = [], []
-    if len(sources) == 1 and next(iter(sources)) in OFFICIAL:
+    if len(sources) == 1 and next(iter(sources)) in OFFICIAL | LISTINGS:
         url, brands = next(iter(sources.items()))
+        suffix = " · 공식몰" if url in OFFICIAL else ""
         try:
             page = Page()
             page.feed(download(url))
             page.close()
             items = list(candidates(url, brands, page))
-            status = "일치 링크 없음" if page.links else "목록 판독 불가"
+            status = no_match(page)
         except Exception as error:
             status = reason(error)
         for brand, _ in brands:
             count = sum(item["brand"] == brand for item in items)
-            reports.append((brand+" · 공식몰", "후보 발견" if count else status, count))
+            reports.append((brand + suffix, "후보 발견" if count else status, count))
         return items, reports
-
-    # These eight B listings use a single direct request, without detail fetches.
-    if len(sources) == 1 and next(iter(sources)) in LISTINGS:
-        url, brands = next(iter(sources.items()))
-        brand = brands[0][0]
-        try:
-            page = Page()
-            page.feed(download(url))
-            page.close()
-            if not page.links:
-                return [], [(brand, "목록 판독 불가", 0)]
-            items = list(candidates(url, brands, page))
-            return items, [(brand, "후보 발견" if items else "일치 링크 없음", len(items))]
-        except Exception as error:
-            return [], [(brand, reason(error), 0)]
 
     rules = RobotFileParser()
     stopped = False
@@ -221,7 +252,8 @@ def collect_host(group):
         try:
             page = read(source)
             if not page.links:
-                raise ValueError("empty listing")
+                reports.extend((b, no_match(page), 0) for b, _ in brands)
+                continue
             batch = list(candidates(source, brands, page))
         except Exception as error:
             reports.extend((b,reason(error),0) for b,_ in brands)
@@ -242,7 +274,7 @@ def collect_host(group):
             items.append(item)
         for b,_ in brands:
             count = sum(x["brand"]==b for x in batch)
-            reports.append((b,"후보 발견" if count else "일치 링크 없음",count))
+            reports.append((b,"후보 발견" if count else no_match(page),count))
     return items,reports
 
 

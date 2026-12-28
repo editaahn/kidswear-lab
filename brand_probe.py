@@ -80,6 +80,8 @@ def inspect_shop(row, cache):
             return candidate, "동일 도메인 추가 조회 보류", []
         page = result[1]
         items = list(collect.candidates(candidate, [(row["brand"], "B")], page))
+        if not items:
+            return candidate, collect.no_match(page), []
         memo = f"링크 {len(page.links)}개 · 할인 후보 {len(items)}건"
         if items:
             memo += " · " + items[0]["title"][:70]

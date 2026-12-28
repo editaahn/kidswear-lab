@@ -110,3 +110,33 @@ class CollectorTests(unittest.TestCase):
                       ("/event/view/4", "성인 겨울 특가")]
         rows = list(collect.candidates("https://shop.invalid/", [("노스페이스키즈","B")], page))
         self.assertEqual([r["title"] for r in rows], [t for _, t in page.links[:3]])
+
+    def test_filter_diagnostics(self):
+        page = collect.Page()
+        page.links = [("/event/1", ""), ("https://[", "겨울 할인"),
+                      ("/event/2", "겨울 신상"), ("/event/3", "폴햄키즈 겨울 특가")]
+        rows = list(collect.candidates("https://shop.invalid/", [("폴햄키즈","B"),("탑텐키즈","B")], page))
+        self.assertEqual([r["brand"] for r in rows], ["폴햄키즈"])
+        status = collect.no_match(page)
+        self.assertIn("해당 브랜드명 없음", status)
+        self.assertIn("설명 없음 1, 주소 오류 1, 범위 통과 2, 할인 1", status)
+
+    def test_missing_discount_is_not_unreadable(self):
+        url = "https://shop.invalid/"
+        for html, expected in [("<script></script>", "목록 판독 불가"),
+                               ('<a href="/event/1">신상 기획전</a>', "유효한 할인 근거 없음"),
+                               ('<a href="/event/1"><img></a>', "판정 가능한 내부 링크 없음")]:
+            with patch.object(collect, "LISTINGS", {url}), patch.object(collect, "download", return_value=html):
+                _, reports = collect.collect_host((url[:-1], {url:[("테스트","B")]}))
+                self.assertIn(expected, reports[0][1])
+
+    def test_fetch_errors_and_encoding(self):
+        self.assertEqual(collect.reason(collect.URLError(TimeoutError())), "응답 시간 초과")
+        self.assertEqual(collect.reason(collect.URLError(collect.socket.gaierror())), "DNS 조회 실패")
+        self.assertEqual(collect.reason(ValueError("large response")), "응답 크기 초과")
+        with patch.object(collect, "build_opener") as opener:
+            opener.return_value.open.side_effect = TimeoutError
+            with self.assertRaises(TimeoutError):
+                collect.download("https://shop.invalid/한 글?q=%20")
+            self.assertEqual(opener.return_value.open.call_args.args[0].full_url,
+                             "https://shop.invalid/%ED%95%9C%20%EA%B8%80?q=%20")

@@ -36,3 +36,18 @@ class DailyTests(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 daily.main()
             rpc.assert_called_once()
+
+    def test_reviewed_brand_and_duplicate_totals(self):
+        def reviewed(start, batch):
+            batch["reports"].append(("신규", "후보 없음 · 링크 문구에 유효한 할인 근거 없음", 0))
+            batch["probes"] = []
+        batch = dict(time="2026-12-28", items=[{}], reports=[
+            ("공유몰1", "후보 발견", 1), ("공유몰2", "HTTP 403", 0)])
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "summary"
+            with patch.dict(os.environ, GITHUB_STEP_SUMMARY=str(path)), patch(
+                "daily.request", side_effect=[{"targets":[]},dict(added=0, skipped=0, closed=0)]
+            ), patch("collect.scan", return_value=batch), patch("brand_probe.run", side_effect=reviewed):
+                daily.main()
+            self.assertIn("후보 발견 1건 · 후보 없음 1건 · 실패 또는 보류 1건", path.read_text())
+            self.assertIn("중복 1건", path.read_text())
