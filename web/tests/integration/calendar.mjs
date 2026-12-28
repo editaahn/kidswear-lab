@@ -81,6 +81,17 @@ test("관리자 발행부터 공개 캘린더와 판매처 연결과 발행 철�
     await publish([event, event], 400);
     const home = await get("/");
     assert.match(home, /오늘 마감/);
+    const head = home.split("</head>")[0];
+    assert.match(head, /property="og:image" content="https?:\/\/[^"]+\/kkomafit-og.png"/);
+    assert.match(head, /name="twitter:card" content="summary_large_image"/);
+    const canonical = head.match(/<link rel="canonical" href="([^"]+)"\/>/)?.[1];
+    assert.ok(canonical);
+    for (const path of ["/?utm_source=kakao", "/week", "/?notify=1"]) {
+      assert.ok((await get(path)).includes('rel="canonical" href="' + canonical + '"'));
+    }
+    const office = (await get("/?view=admin")).split("</head>")[0];
+    assert.match(office, /name="robots" content="noindex, nofollow"/);
+    assert.doesNotMatch(office, /property="og:image"/);
     const links = home.match(/<link [^>]*rel="manifest"[^>]*>/gi);
     assert.equal(links?.length, 1);
     assert.match(links[0], /crossorigin="use-credentials"/i);
@@ -89,7 +100,8 @@ test("관리자 발행부터 공개 캘린더와 판매처 연결과 발행 철�
     const appInfo = await manifest.json();
     assert.equal(appInfo.display, "standalone");
     assert.equal(appInfo.start_url, "/");
-    assert.deepEqual(appInfo.icons.map(icon => icon.sizes), ["192x192", "512x512"]);
+    assert.deepEqual(appInfo.icons.map(icon => icon.sizes), ["192x192", "512x512", "512x512"]);
+    assert.equal(appInfo.icons[2].purpose, "maskable");
     assert.match(await get("/week"), /WINTER_OFFER/);
     const page = await get("/week");
     assert.match(page, /패딩 20% 할인/);

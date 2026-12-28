@@ -1,13 +1,13 @@
 import "./style.css";
-import { origin, demo } from "../lib/store";
+import { origin } from "../lib/store";
 
 export const metadata = {
   metadataBase: new URL(origin),
-  title: "꼬마핏 · 아동복 할인 캘린더",
-  description: "아이 옷 할인 소식을 브랜드별로 모아보세요.",
+  title: "꼬마핏",
+  applicationName: "꼬마핏",
   appleWebApp: { capable: true, title: "꼬마핏" },
   icons: { icon: "/kkomafit-favicon.png", apple: "/kkomafit-180.png" },
-  robots: demo ? { index: false } : undefined,
+  robots: { index: false, follow: false },
 };
 export const viewport = {
   themeColor: "#fffdf8",

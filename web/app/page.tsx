@@ -1,6 +1,20 @@
+import type { Metadata } from "next";
+import { calendarMetadata, website } from "../lib/seo";
 import Calendar from "./public-calendar";
 import Office from "./office/Client";
 export const dynamic = "force-dynamic";
+export async function generateMetadata({
+  searchParams,
+}: {
+  searchParams: Promise<{ view?: string }>;
+}): Promise<Metadata> {
+  const { view } = await searchParams;
+  if (view === "admin" || view === "metrics") {
+    return { title: "꼬마핏 운영실", robots: { index: false, follow: false } };
+  }
+  return calendarMetadata;
+}
+
 export default async function Home({
   searchParams,
 }: {
@@ -29,5 +43,13 @@ export default async function Home({
         />
       </main>
     );
-  return <Calendar />;
+  return (
+    <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(website).replace(/</g, "\\u003c") }}
+      />
+      <Calendar />
+    </>
+  );
 }
