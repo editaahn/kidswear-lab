@@ -453,7 +453,7 @@ export function Tools({
                       ? "처리 중…"
                       : active && !renew
                         ? "설정 저장"
-                        : "할인 소식 수신에 동의하고 신청"}
+                        : "알림 신청"}
                   </button>
                   {waiting && (
                     <button className="w-full mt-3 underline" onClick={() => pending.current?.(false)}>

@@ -72,8 +72,7 @@ a:focus-visible {
   font-weight: 600;
   background: white;
 }
-.pill:hover,
-.date:hover:not(:disabled) {
+.pill:hover {
   background: #f6eff9;
 }
 .primary,
@@ -83,11 +82,17 @@ a:focus-visible {
   border-color: var(--grape);
 }
 .dates .pill {
-  background: var(--leaf);
-  border-color: transparent;
+  color: var(--grape);
+  border: 0;
+  background: #f7f0fa;
+  font-weight: 700;
 }
-.dates .pill:hover {
-  background: #c4edb3;
+.dates .pill:hover { background: var(--lilac); }
+.dates button[aria-label] {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 40px;
 }
 .demo {
   text-align: center;
@@ -148,10 +153,10 @@ h1 {
 .dates,
 article,
 .empty {
-  border: 1px solid #e6e5de;
-  border-radius: 22px;
+  border-radius: 18px;
+  box-shadow: 0 2px 5px #50332008, 0 9px 26px -9px #593a2621;
   background: white;
-  padding: 22px 26px;
+  padding: 18px 22px 20px;
 }
 h2 {
   font-size: 21px;
@@ -159,32 +164,32 @@ h2 {
   letter-spacing: -0.02em;
 }
 .date {
-  padding: 10px 0;
-  border-radius: 15px;
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  padding: 4px 0;
   font-size: 14px;
-  font-weight: 500;
+  font-weight: 600;
+  border-radius: 12px;
 }
-.date > * {
-  display: block;
-}
+.date > span, .date small { color: #706963; }
+.date small { font-size: 12px; font-weight: 500; }
 .date b {
-  font-size: 22px;
-  line-height: 1.6;
+  display: grid;
+  place-items: center;
+  width: min(42px, 100%);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  font-size: 21px;
+  transition: background-color .15s, color .15s;
 }
-.date small {
-  color: #706963;
+.date.today b { background: #ffda68; }
+@media (hover: hover) {
+  .date:not(:disabled):not(.today):hover b { background: #f6eff9; }
 }
-.date.today {
-  background: #fff3c9;
-}
-.date[aria-pressed="true"],
-.date[aria-pressed="true"]:hover {
-  background: var(--grape);
-  color: white;
-}
-.date[aria-pressed="true"] small {
-  color: white;
-}
+.date[aria-pressed="true"] > span,
+.date[aria-pressed="true"] small { color: var(--grape); font-weight: 750; }
+.dates .date[aria-pressed="true"] b { background: var(--grape); color: white; }
 .filters {
   margin: 26px 0 22px;
 }
@@ -193,15 +198,19 @@ em {
   font-style: normal;
 }
 article {
-  padding: 21px 21px 12px;
-  box-shadow: 0 4px 10px #332e2b08;
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  padding: 20px 22px 10px;
+  transition: box-shadow .18s;
 }
-article:hover {
-  border-color: #c6a4d6;
+@media (hover: hover) {
+  article:hover { box-shadow: 0 3px 8px #50332009, 0 14px 32px -10px #53365b30; }
+  article:hover .brand svg { color: var(--grape); }
 }
-article { position: relative; isolation: isolate; display: flex; flex-direction: column; }
-article > a { display: flex; flex-direction: column; flex: 1; }
-.card-actions { border-top: 1px solid #eeeae5; margin-top: 12px; padding-top: 8px; gap: 4px; }
+article > a { display: flex; flex-direction: column; flex: 1; border-radius: inherit; }
+.card-actions { margin-top: 6px; gap: 4px; color: #645f58; }
 .card-actions button { min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; }
 article a::after {
   content: "";
@@ -246,10 +255,13 @@ article button:hover {
   color: var(--grape);
 }
 .brand {
-  display: block;
-  margin: 0 0 4px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 7px;
   font-size: 14px;
-  color: #645f58;
+  color: var(--grape);
 }
 h3 {
   font-size: 20px;
@@ -265,7 +277,9 @@ dialog p {
 article a p {
   margin-bottom: 0;
 }
+article .brand svg { color: #736b65; flex-shrink: 0; }
 article a div {
+  color: #645f58;
   margin-top: auto;
   padding-top: 15px;
   font-size: 14px;
@@ -337,11 +351,14 @@ dialog::backdrop {
   }
   .date {
     font-size: 12px;
-    border-radius: 11px;
+    gap: 2px;
   }
   .date b {
     font-size: 18px;
+    width: min(36px, 100%);
   }
+  .date small { font-size: 11px; }
+  .dates button[aria-label] { width: 26px; }
   .filters {
     margin: 18px 0;
   }
@@ -416,6 +433,8 @@ article:target {outline:3px solid var(--grape);scroll-margin:60px}
   overscroll-behavior: contain;
   padding: 2px;
 }
+.brand-results > form { padding-block: 20px; }
+.brand-results > form .brand-input { margin-top: 10px; }
 .brand-request {
   color: #706962;
   font-size: 14px;

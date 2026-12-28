@@ -157,13 +157,14 @@ export default function Calendar({
               이번 주
             </button>
           </div>
-          <div className="grid grid-cols-7 gap-1 mt-4">
+          <div className="grid grid-cols-7 gap-1 mt-3">
             {Array.from("월화수목금토일").map((label, i) => {
               const d = shift(week, i);
               return (
                 <button
                   key={d}
                   disabled={d < today}
+                  aria-current={d === today ? "date" : undefined}
                   aria-pressed={date === d}
                   onClick={() => { track("calendar"); pick(d === date ? "" : d); }}
                   className={"date " + (d === today ? "today" : "")}
@@ -272,13 +273,15 @@ export default function Calendar({
             <article id={"event-" + x.id} key={x.id}>
               <a onClick={() => track("deal")} href={x.url} target="_blank" rel="noopener noreferrer">
                 <span className="sr-only">판매처 행사 새 탭에서 열기 · </span>
-                <b className="brand">{x.brand}</b>
+                <b className="brand">
+                  {x.brand}
+                  <ArrowUpRight size={20} aria-hidden="true" />
+                </b>
                 <h3>{x.title}</h3>
                 {x.terms && <p className="line-clamp-2">{x.terms}</p>}
                 <div className="flex items-center gap-2">
                   <CalendarDays size={16} />
                   {periodLabel(x, true)}
-                  <ArrowUpRight className="ml-auto" />
                 </div>
               </a>
               <div className="card-actions flex items-center">
