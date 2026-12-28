@@ -31,5 +31,5 @@ self.addEventListener("push", (event) => {
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   const id=event.notification.data;
-  event.waitUntil(self.clients.openWindow(/^[a-f0-9-]{36}$/.test(id)?"/#event-"+id:"/"));
+  event.waitUntil(self.clients.openWindow(/^[a-f0-9-]{36}$/.test(id)?"/?utm_source=push#event-"+id:"/"));
 });

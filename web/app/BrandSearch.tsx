@@ -1,3 +1,4 @@
+import { track } from "../lib/track";
 import { useState, type ReactNode } from "react";
 import { Search } from "lucide-react";
 
@@ -45,7 +46,7 @@ export default function BrandSearch({brands, children}: {
       {sent ?
       <p role="status">‘{name?.trim()}’ 브랜드 추가 요청을 접수했어요.</p> :
       name === null ? <div className="text-center py-4">
-        <button className="brand-request" onClick={() => edit(query.trim())}>브랜드 추가 요청하기</button>
+        <button className="brand-request" onClick={() => { track("request"); edit(query.trim()); }}>브랜드 추가 요청하기</button>
       </div> :
       <form onSubmit={e => {e.preventDefault(); void submit();}}>
         <label>요청할 브랜드명

@@ -1,3 +1,4 @@
+import SampleTraffic from "./office/SampleTraffic";
 import type { Metadata } from "next";
 import { calendarMetadata, website } from "../lib/seo";
 import Calendar from "./public-calendar";
@@ -20,6 +21,8 @@ export default async function Home({
 }: {
   searchParams: Promise<{ view?: string }>;
 }) {
+  if (process.env.VERCEL_ENV === "preview" && (await searchParams).view === "metrics")
+    return <SampleTraffic />;
   const url = process.env.SUPABASE_URL || "",
     key = process.env.SUPABASE_ANON_KEY || "";
   const direct =

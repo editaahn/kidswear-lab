@@ -1,4 +1,5 @@
 "use client";
+import {startTracking, track} from "../lib/track";
 import BrandSearch from "./BrandSearch";
 import { Share, Tools } from "./tools";
 import { useState, useEffect } from "react";
@@ -23,11 +24,13 @@ import {
 } from "../lib/domain";
 const key = "kidsdeal.likes";
 export default function Calendar({
+  tracking,
   registered,
   demo,
   events,
   today,
 }: {
+  tracking?: "live" | "sample";
   registered: string[];
   demo: boolean;
   events: Deal[];
@@ -42,6 +45,7 @@ export default function Calendar({
     [open, show] = useState(false),
     [error, warn] = useState(false);
   useEffect(() => {
+    if (tracking) startTracking(tracking === "sample");
     try {
       const stored = JSON.parse(localStorage.getItem(key) || "[]");
       if (Array.isArray(stored))
@@ -66,6 +70,7 @@ export default function Calendar({
     return arr.includes(name) ? arr.filter((x) => x !== name) : [...arr, name];
   }
   function favorite(b: string) {
+    if (!likes.includes(b)) track("favorite");
     setFavorites(toggle(likes, b));
   }
   function setFavorites(next: string[]) {
@@ -89,6 +94,7 @@ export default function Calendar({
   const active = (x: Deal, d: string) => x.start <= d && (!x.end || x.end >= d);
   const items = visible.filter((x) => !date || active(x, date));
   function move(n: number) {
+    track("calendar");
     go(shift(week, n));
     pick("");
   }
@@ -113,6 +119,7 @@ export default function Calendar({
           <Tools brands={brands} likes={likes} saveLikes={setFavorites} />
         </div>
       </header>
+      {tracking === "sample" && <a className="demo block" href="/?view=metrics">미리보기 · 이 탭의 유입 통계 확인하기 →</a>}
       {demo && <div className="demo">미리보기 · 가상 행사 데이터입니다</div>}
       <main className="wrap">
         <section className="hero">
@@ -158,7 +165,7 @@ export default function Calendar({
                   key={d}
                   disabled={d < today}
                   aria-pressed={date === d}
-                  onClick={() => pick(d === date ? "" : d)}
+                  onClick={() => { track("calendar"); pick(d === date ? "" : d); }}
                   className={"date " + (d === today ? "today" : "")}
                 >
                   <span>{label}</span>
@@ -184,7 +191,7 @@ export default function Calendar({
           <button
             className="pill"
             aria-pressed={liked}
-            onClick={() => only(!liked)}
+            onClick={() => { if (!liked) track("liked"); only(!liked); }}
           >
             <Heart size={16} fill={liked ? "currentColor" : "none"} />
             관심 브랜드
@@ -192,7 +199,7 @@ export default function Calendar({
           <button
             className="pill"
             aria-pressed={!!filter.length}
-            onClick={() => show(true)}
+            onClick={() => { track("brand"); show(true); }}
           >
             브랜드{filter.length ? " " + filter.length : ""}
             <ChevronDown size={16} />
@@ -201,7 +208,7 @@ export default function Calendar({
             <input
               type="checkbox"
               checked={hideSale}
-              onChange={(e) => setHideSale(e.target.checked)}
+              onChange={(e) => { if (e.target.checked) track("exclude"); setHideSale(e.target.checked); }}
             />
             상설 할인 제외하기
           </label>
@@ -263,7 +270,7 @@ export default function Calendar({
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {items.map((x) => (
             <article id={"event-" + x.id} key={x.id}>
-              <a href={x.url} target="_blank" rel="noopener noreferrer">
+              <a onClick={() => track("deal")} href={x.url} target="_blank" rel="noopener noreferrer">
                 <span className="sr-only">판매처 행사 새 탭에서 열기 · </span>
                 <b className="brand">{x.brand}</b>
                 <h3>{x.title}</h3>

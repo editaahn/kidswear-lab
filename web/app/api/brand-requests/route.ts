@@ -10,7 +10,7 @@ export async function POST(req: Request) {
   const name = input.name.normalize("NFKC").trim().replace(/\s+/g, " ");
   if (name.length > 80 || !/[\p{L}\p{N}]/u.test(name) || /[<>\p{Cc}]/u.test(name)) return error(400);
   const {SUPABASE_URL, SUPABASE_ANON_KEY, KIDSDEAL_DEMO} = process.env;
-  if (!SUPABASE_URL || !SUPABASE_ANON_KEY || KIDSDEAL_DEMO === "1") return error(503);
+  if (process.env.VERCEL_ENV === "preview" || !SUPABASE_URL || !SUPABASE_ANON_KEY || KIDSDEAL_DEMO === "1") return error(503);
   const db = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
   const {data} = await db.rpc("request_brand", {brand_name: name});
   if (data === "registered") return error(409);

@@ -3,7 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 import { cache } from "react";
 import { day, shift, type Deal } from "./domain";
 
-export const demo = process.env.KIDSDEAL_DEMO === "1";
+export const demo = process.env.KIDSDEAL_DEMO === "1" || process.env.VERCEL_ENV === "preview";
 export const origin =
   process.env.SITE_URL ||
   (process.env.VERCEL_PROJECT_PRODUCTION_URL

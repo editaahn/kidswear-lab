@@ -42,7 +42,7 @@ test("푸시 클릭 시 외부 주소 대신 꼬마핏 카드로 이동한다", 
     });
   const id = crypto.randomUUID();
   click(id);
-  assert.equal(url, "/#event-" + id);
+  assert.equal(url, "/?utm_source=push#event-" + id);
   click("https://example.org/");
   assert.equal(url, "/");
 });

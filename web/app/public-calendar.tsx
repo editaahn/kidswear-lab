@@ -19,6 +19,7 @@ export default async function Home() {
   return (
     <>
       <Calendar
+        tracking={process.env.VERCEL_ENV === "preview" ? "sample" : !demo && process.env.VERCEL_ENV === "production" ? "live" : undefined}
         events={events}
         today={today}
         registered={registered}

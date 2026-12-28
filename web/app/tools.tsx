@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { Bell, BellRing, Share2, X } from "lucide-react";
+import { attribution, track } from "../lib/track";
 import type { Preferences } from "../lib/alerts";
 type Prompt = Event & { prompt: () => Promise<void> };
 async function sync(
@@ -11,7 +12,7 @@ async function sync(
   const res = await fetch("/api/push", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ action, subscription, preferences }),
+    body: JSON.stringify({ action, subscription, preferences, visit: action === "add" ? attribution() : undefined }),
   });
   if (!res.ok) throw Error();
   return (await res.json()) as {
@@ -158,6 +159,8 @@ export function Tools({
     setAndroidChrome(/Android/i.test(navigator.userAgent) && /Chrome\//.test(navigator.userAgent) && !/SamsungBrowser|EdgA|OPR/.test(navigator.userAgent));
     const url = new URL(location.href);
     if (url.searchParams.get("notify") === "1") {
+      // Calendar starts measurement after mounting this nested component.
+      queueMicrotask(() => track("alerts"));
       try {
         const stored = JSON.parse(localStorage.getItem("kidsdeal.likes") || "[]");
         if (Array.isArray(stored)) edit({...defaults, brands: stored.filter(b => typeof b === "string")});
@@ -252,6 +255,7 @@ export function Tools({
   }
   async function change(remove = false) {
     if (!reg || busy) return;
+    if (!remove && !active) track("apply");
     wait(true);
     note("");
     try {
@@ -305,6 +309,7 @@ export function Tools({
       <button
         className="pill alerts"
         onClick={() => {
+          track("alerts");
           edit({ ...saved, brands: likes });
           if (kakao) {
             const url = new URL(location.href);
@@ -509,6 +514,7 @@ export function Share({
 }) {
   const [status, set] = useState("");
   async function share() {
+    if (link) track("share");
     const url = link ?? location.origin + location.pathname;
     if (!copy && navigator.share) {
       try {

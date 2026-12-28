@@ -2,6 +2,7 @@ import { createClient } from "@supabase/supabase-js";
 import { sendNotification } from "web-push";
 import { validPreferences, type Preferences } from "./alerts";
 import { validSubscription } from "./push";
+import { isVisit, type Visit } from "./traffic";
 import { origin } from "./store";
 
 export const cloudPush = !!(process.env.VERCEL || process.env.PUSH_TOKEN);
@@ -14,17 +15,29 @@ export const configured = !!(
   origin.startsWith("https://")
 );
 
-export async function pushRpc(op: string, args: Record<string, unknown> = {}) {
+export async function pushRpc(
+  op: string,
+  args: Record<string, unknown> = {},
+  visit?: Visit,
+) {
   const db = createClient(
     process.env.SUPABASE_URL!,
     process.env.SUPABASE_ANON_KEY!,
     { auth: { persistSession: false, autoRefreshToken: false } },
   );
-  const { data, error } = await db.rpc("web_push", {
-    op,
-    args,
-    token: process.env.PUSH_TOKEN,
-  });
+  const { data, error } =
+    visit && op === "add"
+      ? await db.rpc("register_with_visit", {
+          token: process.env.PUSH_TOKEN,
+          args,
+          visit_id: visit.id,
+          channel: visit.source,
+        })
+      : await db.rpc("web_push", {
+          op,
+          args,
+          token: process.env.PUSH_TOKEN,
+        });
   if (error) throw Error("push db unavailable");
   return data;
 }
@@ -56,6 +69,7 @@ export async function deliver(
 export async function handleCloud(
   req: Request,
   input: {
+    visit?: unknown;
     action: string;
     subscription: { endpoint: string; keys: { auth: string; p256dh: string } };
     preferences: Preferences;
@@ -88,7 +102,13 @@ export async function handleCloud(
     };
   }
   try {
-    const result = await pushRpc(action, { ...device, preferences });
+    const result = await pushRpc(
+      action,
+      { ...device, preferences },
+      process.env.VERCEL_ENV === "production" && isVisit(input.visit)
+        ? input.visit
+        : undefined,
+    );
     if (action === "test") {
       if (!result.active) return new Response(null, { status: 429 });
       await deliver(device, {

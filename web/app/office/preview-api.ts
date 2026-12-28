@@ -4,6 +4,7 @@ import type { Catalog, Row } from "./model";
 
 export type PreviewConfig = { url: string; key: string };
 type Input = {
+  days?: number;
   email?: string;
   password?: string;
   revision?: number;
@@ -49,6 +50,12 @@ export function previewApi({ url, key }: PreviewConfig, expire: () => void) {
     if (action === "logout") {
       await client.auth.signOut({ scope: "local" });
       return;
+    }
+    if (action === "traffic") {
+      const { data, error, status } = await client.rpc("traffic_report", { days: body.days });
+      if (status === 401) expire();
+      if (error || !data) throw Error("통계를 불러오지 못했어요. 운영자 권한과 연결을 확인하세요.");
+      return data;
     }
     if (action === "inbox.json") {
       const {
