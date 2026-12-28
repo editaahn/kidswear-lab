@@ -119,7 +119,7 @@ class CollectorTests(unittest.TestCase):
         self.assertEqual([r["brand"] for r in rows], ["폴햄키즈"])
         status = collect.no_match(page)
         self.assertIn("해당 브랜드명 없음", status)
-        self.assertIn("설명 없음 1, 주소 오류 1, 범위 통과 2, 할인 1", status)
+        self.assertIn("설명 없음 1, 주소 오류 1, 범위 통과 2, 할인·행사 1", status)
 
     def test_missing_discount_is_not_unreadable(self):
         url = "https://shop.invalid/"

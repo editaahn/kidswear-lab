@@ -12,7 +12,7 @@ from datetime import date, datetime, timedelta, timezone
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.error import HTTPError, URLError
-from urllib.parse import quote, unquote, urljoin, urlsplit
+from urllib.parse import parse_qs, quote, unquote, urljoin, urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 from urllib.robotparser import RobotFileParser
 
@@ -29,15 +29,27 @@ NON_OFFER = re.compile(
     r"할인율\s*순|다운로드\s*센터|적립률|무료배송\s*쿠폰", re.I)
 SALE = re.compile(
     r"할인|특가|세일|시즌\s*(?:오프|off)|(?<![a-z])(?:sale|clearance)(?![a-z])|"
-    r"균일가|반값|가격\s*인하|1\s*\+\s*1", re.I)
+    r"(?<![a-z])season[ -]?off(?![a-z])|균일가|반값|가격\s*인하|1\s*\+\s*1", re.I)
 GENERIC = re.compile(r"행사|기획전|이벤트|프로모션|혜택|쿠폰|전체|모음|보기|바로가기|키즈|kids|상품|카테고리|다운로드|받기|선택|정렬|목록|더보기", re.I)
 
 
-def promotion(title, path):
-    if NON_OFFER.search(title) or re.search(
+# Named campaigns without a stated discount require operator confirmation.
+CAMPAIGN = re.compile(r"감사\s*제|브랜드\s*위크|패밀리\s*(?:데이|위크)|"
+                      r"\b(?:brand\s*week|family\s*(?:day|week))\b", re.I)
+NON_CAMPAIGN = re.compile(r"룩북|신상품\s*출시|응모|추첨|증정|설문|체험단|출석|사은품|공지|안내|모음|목록|더보기")
+CATEGORY_SHOPS = {"www.bamboo-bebe.com", "jellymallow.com"}
+DETAIL_SHOPS = {"www.bebedepino.com", "www.icebiscuit.com"}
+
+
+def excluded(title, path):
+    return NON_OFFER.search(title) or re.search(
         r"/(?:myshop|mypage|login|coupon|cart|customer|notice)(?:[./]|$)|공지사항|"
         r"/board/기획전/\d+/?$|/event/event\.html$", unquote(path), re.I
-    ):
+    )
+
+
+def promotion(title, path):
+    if excluded(title, path):
         return False
     # A percentage alone may describe fabric composition, points or size.
     if re.search(r"(?:최대|추가|최고|up\s*to)\s*~?\s*[1-9]\d?\s*%(?!\s*(?:적립|캐시백|환급))|"
@@ -61,11 +73,13 @@ class Page(HTMLParser):
         a = dict(attrs)
         if tag in ("script", "style"):
             self.skip = True
+        if tag == "area" and a.get("href"):
+            self.links.append((a["href"], a.get("alt") or a.get("title") or ""))
         if tag == "a":
             self.href = a.get("href")
-            self.label = [a.get("title") or "", a.get("aria-label") or ""]
+            self.label = [a.get(k) or "" for k in ("title", "aria-label", "data-title", "data-product-name")]
         if tag == "img" and self.href:
-            self.label.append(a.get("alt") or "")
+            self.label.extend(a.get(k) or "" for k in ("alt", "title", "aria-label", "data-alt"))
 
     def handle_data(self, text):
         if not self.skip:
@@ -77,7 +91,8 @@ class Page(HTMLParser):
         if tag in ("script", "style"):
             self.skip = False
         if tag == "a" and self.href:
-            self.links.append((self.href, " ".join(" ".join(self.label).split())))
+            label = " ".join(dict.fromkeys(" ".join(part.split()) for part in self.label if part.strip()))
+            self.links.append((self.href, label))
             self.href = None
 
 
@@ -107,14 +122,40 @@ def clean(title):
     return re.sub(r"kv_banner_\d+|<br\s*/?>|이벤트 배너 이미지", " ", title,flags=re.I).strip()
 
 
+def listing_target(host, path, query):
+    """Recognise only known detail layouts with a stable numeric identifier."""
+    params = parse_qs(query, keep_blank_values=True)
+
+    def numeric(key):
+        values = params.get(key, [])
+        return len(values) == 1 and re.fullmatch(r"[1-9][0-9]*", values[0])
+
+    if host in DETAIL_SHOPS and path == "/event_detail.html" and numeric("product_no"):
+        return "event"
+    if host in CATEGORY_SHOPS and path == "/product/list.html" and numeric("cate_no"):
+        return "category"
+    if host == "www.bamboo-bebe.com" and path in ("/event/event_view.html", "/event/event_detail.html"):
+        if any(numeric(k) for k in ("no", "event_no", "idx", "event_idx")):
+            return "event"
+    return None
+
+
+def campaign_detail(path):
+    return re.search(r"^/(?:event(?:s)?/(?:view|detail|[0-9]+)|article/[^/]+/[0-9]+/[0-9]+|"
+                     r"shop/exhibit/[0-9]+|special/[0-9]+|event/planning/[0-9]+|"
+                     r"goods/event_sale|product/project|promotion/view)(?:[./]|$)|/_exh/", path)
+
+
 def candidates(source, brands, page):
-    seen = set()
-    page.stats = stats = defaultdict(int)
+    origin = urlsplit(source)
+    host = origin.netloc
+    stats = page.stats = defaultdict(int)
+    # Image and text anchors often refer to the same event. Join only exact targets.
+    labels = defaultdict(dict)
     for href, title in page.links:
         title = clean(title)
         if not title:
             stats["unlabelled"] += 1
-            continue
         if href.startswith("#"):
             continue
         if href.lower().startswith("javascript:"):
@@ -131,29 +172,59 @@ def candidates(source, brands, page):
         if url.startswith("http://happylandmall.com/"):
             url = url.replace("http://happylandmall.com/", "https://www.happylandmall.com/")
             parsed = urlsplit(url)
-        if parsed[:2] != urlsplit(source)[:2] or url == source:
+        if (host == "www.bamboo-bebe.com" and parsed.scheme == "https"
+                and parsed.netloc in {"www.bamboo-bebe.com", "bamboo-bebe.com"}):
+            # Store the exact host registered as official in the admin database.
+            parsed = parsed._replace(netloc="bamboo-bebe.com")
+            url = parsed.geturl()
+            if parsed.path == origin.path and parsed.query == origin.query:
+                continue
+        elif parsed[:2] != origin[:2] or url == source:
             continue
+        if title:
+            labels[url][title] = None
+        elif source in LISTINGS and listing_target(host, parsed.path.lower(), parsed.query) == "event":
+            labels.setdefault(url, {})  # A later text link may supply the title.
+
+    for url, parts in labels.items():
+        parsed = urlsplit(url)
         path = parsed.path.lower()
-        if re.search(r"goods_view|shopdetail|/goods/detail|/product/(?!project[.])|^/(search|p/|account|cscenter|raffle|workfootwear)|/kr/(help|membership)",path):
+        if not parts:
+            stats["unreadable_events"] += 1
+            continue
+        title = " ".join(parts)
+        target = listing_target(host, path, parsed.query) if source in LISTINGS else None
+        if not target and re.search(r"goods_view|shopdetail|/goods/detail|/product/(?!project[.])|^/(search|p/|account|cscenter|raffle|workfootwear)|/kr/(help|membership)",path):
             continue
         stats["internal"] += 1
         if (source in OFFICIAL and brands[0][0] in ("휠라키즈","지프키즈","리키즈","커버낫키즈","베네통키즈") or brands[0][0] in ("노스페이스키즈","나이키키즈","크록스키즈","스케쳐스키즈")) and not re.search("키즈|아동|주니어|kids",title+path,re.I):
             continue
         if source not in OFFICIAL and len(brands)==1 and brands[0][1]=="A" and "/event/planning/" not in path:
             continue
-        if source in LISTINGS and not re.search(r"/(article|board|product|events?)(/|\.)", path):
+        if source in LISTINGS and not target and not re.search(r"/(article|board|product|events?)(/|\.)", path):
             continue
         stats["scope"] += 1
-        title = title[:150]
-        if not promotion(title, path):
+        if excluded(title, path):
             continue
+        memo = "기간과 할인 조건 확인 필요"
+        if not promotion(title, path):
+            if target == "category" and compact(title) == "가격인하":
+                memo = "가격인하 목록 · 상설 여부와 대상 상품 확인 필요"
+            elif (target or campaign_detail(path)) and CAMPAIGN.search(title) and not NON_CAMPAIGN.search(title):
+                memo = "행사명으로 발견 · 할인 여부와 기간 확인 필요"
+            else:
+                continue
         stats["offers"] += 1
+        start, end = "", ""
+        if source in LISTINGS:
+            try:
+                start, end = period(title)
+            except ValueError:
+                memo += " · 날짜 형식 확인 필요"
         for brand, grade in brands:
             if len(brands)>1 and not any(compact(n) in compact(title) for n in (brand, ALIASES.get(brand,brand))):
                 continue
-            if (brand,url) not in seen:
-                seen.add((brand,url))
-                yield dict(brand=brand, grade=grade, title=title, url=url, start="", end="", memo="기간과 할인 조건 확인 필요")
+            yield dict(brand=brand, grade=grade, title=title[:150], url=url, start=start, end=end, memo=memo)
 
 
 def period(text):
@@ -169,8 +240,10 @@ def no_match(page):
     if not page.links:
         return "목록 판독 불가 · 링크 0"
     stats = page.stats
-    if stats["offers"]:
-        stage = "할인 링크에 해당 브랜드명 없음"
+    if stats["unreadable_events"]:
+        stage = f"설명 없는 행사 상세 {stats['unreadable_events']}건 · 이미지 확인 필요"
+    elif stats["offers"]:
+        stage = "행사 후보에 해당 브랜드명 없음"
     elif stats["scope"]:
         stage = "링크 문구에 유효한 할인 근거 없음"
     elif stats["internal"]:
@@ -178,7 +251,7 @@ def no_match(page):
     else:
         stage = "판정 가능한 내부 링크 없음"
     return (f"후보 없음 · {stage} (전체 {len(page.links)}, 설명 없음 {stats['unlabelled']}, "
-            f"주소 오류 {stats['invalid']}, 범위 통과 {stats['scope']}, 할인 {stats['offers']})")
+            f"주소 오류 {stats['invalid']}, 범위 통과 {stats['scope']}, 할인·행사 {stats['offers']})")
 
 
 def reason(error):
@@ -268,9 +341,9 @@ def collect_host(group):
                     item["start"],item["end"] = period(text)
                     offer = re.search(r"할인 \d+ % 판매가 [\d,]+ 원|[\d,]+원 [\d,]+원 \d+%|\d+만원 이상.{1,24}할인",text)
                     if offer:
-                        item["memo"] = "상세 표시 예시 · "+offer[0]+" (대상 확인 필요)"
+                        item["memo"] += " · 상세 표시 예시 · "+offer[0]+" (대상 확인 필요)"
                 except Exception as error:
-                    item["memo"] = "상세 "+reason(error)+" · 직접 확인 필요"
+                    item["memo"] = "상세 "+reason(error)+" · 직접 확인 필요 · "+item["memo"]
             items.append(item)
         for b,_ in brands:
             count = sum(x["brand"]==b for x in batch)
