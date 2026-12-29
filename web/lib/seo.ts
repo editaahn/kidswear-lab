@@ -1,7 +1,8 @@
+import { publicOrigin } from "./site-origin";
 import type { Metadata } from "next";
 import { demo, origin } from "./store";
 
-export const home = new URL("/", origin).href;
+export const home = new URL("/", process.env.VERCEL_ENV === "production" ? publicOrigin : origin).href;
 export const indexable =
   !demo &&
   process.env.VERCEL_ENV !== "preview" &&

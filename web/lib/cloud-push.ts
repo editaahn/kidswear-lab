@@ -1,3 +1,4 @@
+import { acceptsOrigin } from "./site-origin";
 import { createClient } from "@supabase/supabase-js";
 import { sendNotification } from "web-push";
 import { validPreferences, type Preferences } from "./alerts";
@@ -76,7 +77,7 @@ export async function handleCloud(
   },
 ) {
   if (!configured) return new Response(null, { status: 503 });
-  if (req.headers.get("origin") !== new URL(origin).origin)
+  if (!acceptsOrigin(req, origin))
     return new Response(null, { status: 403 });
   const { action, preferences: p } = input;
   if (

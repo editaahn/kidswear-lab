@@ -1,4 +1,5 @@
 "use client";
+import { siteOrigin } from "../lib/site-origin";
 import { useEffect, useRef, useState } from "react";
 import { Bell, BellRing, Share2, X } from "lucide-react";
 import { attribution, track } from "../lib/track";
@@ -515,7 +516,7 @@ export function Share({
   const [status, set] = useState("");
   async function share() {
     if (link) track("share");
-    const url = link ?? location.origin + location.pathname;
+    const url = link ?? siteOrigin(location.origin) + location.pathname;
     if (!copy && navigator.share) {
       try {
         await navigator.share({ title: title ?? document.title, url });

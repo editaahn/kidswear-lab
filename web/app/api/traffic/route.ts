@@ -1,3 +1,4 @@
+import { acceptsOrigin } from "../../../lib/site-origin";
 import { createClient } from "@supabase/supabase-js";
 import { features, isVisit } from "../../../lib/traffic";
 import { origin, demo } from "../../../lib/store";
@@ -14,7 +15,7 @@ export async function POST(req: Request) {
     return new Response(null, { status: 503 });
   if (
     req.headers.get("sec-fetch-site") !== "same-origin" ||
-    req.headers.get("origin") !== new URL(origin).origin ||
+    !acceptsOrigin(req, origin) ||
     req.headers.get("content-type") !== "application/json"
   )
     return new Response(null, { status: 403 });
