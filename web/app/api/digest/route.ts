@@ -62,13 +62,12 @@ export async function POST(req: Request) {
           try {
             await deliver(t, {
               id: t.id,
-              title: "(광고) 꼬마핏 · 새 할인 " + t.n + "건",
+              title: "꼬마핏! 새 할인 " + t.n + "건",
               body:
                 t.brand +
                 " · " +
                 t.title.slice(0, 60) +
-                (t.n > 1 ? " 외 " + (t.n - 1) + "건" : "") +
-                "\n수신 거부는 꼬마핏 알림 설정에서",
+                (t.n > 1 ? " 외 " + (t.n - 1) + "건" : ""),
             });
             return { lease: t.lease, outcome: "sent" };
           } catch (error) {

@@ -82,13 +82,12 @@ export async function digest(db, deals, now, send) {
         sub,
         JSON.stringify({
           id: first.id,
-          title: "(광고) 꼬마핏 · 새 할인 " + items.length + "건",
+          title: "꼬마핏! 새 할인 " + items.length + "건",
           body:
             first.brand +
             " · " +
             first.title.slice(0, 60) +
-            (items.length > 1 ? " 외 " + (items.length - 1) + "건" : "") +
-            "\n수신 거부는 꼬마핏 알림 설정에서",
+            (items.length > 1 ? " 외 " + (items.length - 1) + "건" : ""),
         }),
       );
       result.accepted++;
