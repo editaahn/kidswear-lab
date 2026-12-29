@@ -49,7 +49,7 @@ export default function BrandSearch({brands, children}: {
         <button className="brand-request" onClick={() => { track("request"); edit(query.trim()); }}>브랜드 추가 요청하기</button>
       </div> :
       <form onSubmit={e => {e.preventDefault(); void submit();}}>
-        <small>만 14세 이상 신청할 수 있어요. 요청 기록은 1년간 보관해요.</small>
+        <small>요청 기록은 1년간 보관해요.</small>
         <label>요청할 브랜드명
           <span className="brand-input">
             <input autoFocus required maxLength={80} value={name} disabled={busy}

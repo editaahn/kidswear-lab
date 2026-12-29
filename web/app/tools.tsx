@@ -420,7 +420,7 @@ export function Tools({
                 )}
               </fieldset>
               <p>새로운 할인 행사가 있는 날에만 하루 한 번 알려드려요.</p>
-              <small>만 14세 이상 신청할 수 있어요. <a href="/privacy" className="underline" target="_blank" rel="noopener noreferrer">개인정보 처리방침</a></small>
+              <small><a href="/privacy" className="underline" target="_blank" rel="noopener noreferrer">개인정보 처리방침</a></small>
               {renew && <p>기존 알림은 일시 중지됐어요. 매일 새 행사 알림을 받으려면 다시 동의해 주세요.</p>}
               <div className="schedule">
                 <label>알림 시간 (한국)

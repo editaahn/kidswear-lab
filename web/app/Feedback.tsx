@@ -95,7 +95,7 @@ export default function Feedback({ demo }: { demo: boolean }) {
           <>
             <p>필요한 기능이나 아이디어가 있다면 무엇이든 알려주세요</p>
             <small>
-              만 14세 이상 이용할 수 있어요. 의견 본문은 1년간 보관해요.
+              의견 본문은 1년간 보관해요.
             </small>
             <form onSubmit={submit}>
               <fieldset disabled={busy}>

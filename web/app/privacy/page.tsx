@@ -45,7 +45,7 @@ export default function Privacy() {
       <h1 className="mt-6 mb-3 text-2xl font-bold">개인정보 처리방침 초안</h1>
       <p>
         꼬마핏은 더 나은 아동복 구매 경험을 목표로 현재 브랜드별 할인 행사
-        조회와 알림을 제공합니다. 만 14세 이상을 위한 서비스이며 개인이
+        조회와 알림을 제공합니다. 개인이
         운영합니다.
       </p>
       {sections.map(([title, ...paragraphs]) => (
