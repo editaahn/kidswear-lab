@@ -28,6 +28,8 @@ export default async function Home() {
       />
       <footer className="wrap">
         <Feedback demo={demo} />
+        <span aria-hidden="true" className="mx-3 self-center">·</span>
+        <a className="feedback-link" href="/privacy">개인정보 처리방침</a>
       </footer>
     </>
   );

@@ -94,6 +94,9 @@ export default function Feedback({ demo }: { demo: boolean }) {
         ) : (
           <>
             <p>필요한 기능이나 아이디어가 있다면 무엇이든 알려주세요</p>
+            <small>
+              만 14세 이상 이용할 수 있어요. 의견 본문은 1년간 보관해요.
+            </small>
             <form onSubmit={submit}>
               <fieldset disabled={busy}>
                 <label>
@@ -115,7 +118,7 @@ export default function Feedback({ demo }: { demo: boolean }) {
                     maxLength={3000}
                     value={message}
                     onChange={(e) => setMessage(e.target.value)}
-                    placeholder="의견을 자유롭게 적어 주세요."
+                    placeholder="연락처와 개인정보는 본문에 적지 말아 주세요."
                   />
                 </label>
                 <label>
@@ -130,11 +133,26 @@ export default function Feedback({ demo }: { demo: boolean }) {
                   />
                 </label>
                 {contact.trim() && (
-                  <label className="feedback-consent">
-                    <input type="checkbox" required name="consent" />
-                    답변을 위해 이메일 또는 전화번호를 수집하고 이용하는 데
-                    동의합니다. 동의하지 않아도 연락처 없이 제출할 수 있어요.
-                  </label>
+                  <div className="rounded-xl bg-stone-50 p-3 text-sm">
+                    <label className="feedback-consent">
+                      <input type="checkbox" required name="consent" />
+                      <strong>개인정보 수집·이용에 동의합니다 (선택)</strong>
+                    </label>
+                    <ul className="mt-2 grid gap-1 text-stone-700">
+                      <li>수집 항목 · 이메일 주소 또는 전화번호</li>
+                      <li>이용 목적 · 문의 확인 및 답변</li>
+                      <li>
+                        <strong>보유 기간 · 접수일로부터 90일</strong>
+                      </li>
+                      <li>
+                        90일 경과 후 첫 정기 작업에서 삭제해요(매시간 실행).
+                      </li>
+                      <li>
+                        동의를 거부할 수 있어요. 연락처를 지우면 답변 없이
+                        의견만 제출할 수 있어요.
+                      </li>
+                    </ul>
+                  </div>
                 )}
                 {error && <div role="alert">{error}</div>}
                 {demo && <small>미리보기에서는 의견이 전송되지 않아요.</small>}
