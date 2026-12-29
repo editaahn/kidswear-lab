@@ -65,7 +65,7 @@ def main():
     if failed or detail_errors or deferred or result["skipped"]:
         print("::warning::확인이 필요한 출처가 있습니다. 실행 요약을 확인하세요.")
     with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as output:
-        output.write(summary + "\n후보 없음은 정적 HTML 링크 기준입니다. 이미지 속 문구와 동적 목록은 확인되지 않습니다. "
+        output.write(summary + "\n배너 분석 행은 메인 집계의 부분집합입니다. 그 외에는 정적 링크 기준입니다. "
                      "공유몰은 같은 페이지를 브랜드별로 집계합니다. 표는 기간·중복 제외 전입니다.\n\n|출처|결과|후보|\n|---|---|---:|\n")
         for brand, status, number in batch["reports"]:
             label = escape(brand).replace("|", "&#124;").replace("\n", " ").replace("\r", " ")

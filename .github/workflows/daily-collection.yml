@@ -24,7 +24,16 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
+      - name: Install Korean and English OCR
+        continue-on-error: true
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y tesseract-ocr-kor tesseract-ocr-eng python3-pil
+          /usr/bin/python3 -c "import PIL"
+          tesseract --list-langs
       - name: Run offline tests
         run: python3 -m unittest discover -s tests
       - name: Check active promotions and queue new candidates
-        run: python3 daily.py
+        env:
+          OMP_THREAD_LIMIT: "1"
+        run: /usr/bin/python3 daily.py

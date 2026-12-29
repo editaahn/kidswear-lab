@@ -8,6 +8,7 @@ from http.client import HTTPSConnection
 from urllib.parse import urlencode, urlsplit
 from urllib.robotparser import RobotFileParser
 
+import banners
 import collect
 import monitor
 
@@ -44,7 +45,7 @@ def discover(name):
     return "https://" + site.netloc + "/" if site.scheme == "https" else ""
 
 
-def read(url):
+def read(url, *, binary=False):
     # Connect to the checked address without resolving again or following redirects.
     u = urlsplit(url)
     ip = socket.getaddrinfo(u.hostname, 443, type=socket.SOCK_STREAM)[0][4][0]
@@ -64,9 +65,41 @@ def read(url):
         raw = res.read(3_000_001)
         if len(raw) > 3_000_000:
             raise ValueError("응답 크기 초과")
+        if binary:
+            if res.headers.get_content_type() not in ("image/jpeg", "image/png"):
+                raise ValueError("이미지 형식 오류")
+            return raw
         return raw.decode(res.headers.get_content_charset() or "utf-8", "replace")
     finally:
         conn.close()
+
+
+def policy(origin, cache):
+    if origin not in cache:
+        cache[origin] = None
+        rules = RobotFileParser()
+        rules.parse(read(origin + "/robots.txt").splitlines())
+        rate = rules.request_rate(collect.BOT)
+        delay = max(2, rules.crawl_delay(collect.BOT) or 0, rate.seconds if rate else 0)
+        cache[origin] = (rules, delay, {})
+    return cache[origin]
+
+
+def extra(url, cache, *, binary=False):
+    url = monitor.public_url(url)
+    origin = "https://" + urlsplit(url).netloc
+    entry = policy(origin, cache)
+    if entry is None:
+        raise ValueError("조회 보류")
+    rules, delay, _ = entry
+    if delay > 10 or not rules.can_fetch(collect.BOT, url):
+        raise ValueError("접근 규칙")
+    time.sleep(delay)
+    try:
+        return read(url, binary=binary)
+    except Exception:
+        cache[origin] = None
+        raise
 
 
 def inspect_shop(row, cache, *, listing=False):
@@ -78,13 +111,7 @@ def inspect_shop(row, cache, *, listing=False):
             return "", "공식몰을 특정하지 못했습니다. 검수에서 주소를 입력하세요.", []
         candidate = monitor.public_url(source)
         origin = "https://" + urlsplit(candidate).netloc
-        if origin not in cache:
-            cache[origin] = None
-            rules = RobotFileParser()
-            rules.parse(read(origin + "/robots.txt").splitlines())
-            rate = rules.request_rate(collect.BOT)
-            delay = max(2, rules.crawl_delay(collect.BOT) or 0, rate.seconds if rate else 0)
-            cache[origin] = (rules, delay, {})
+        policy(origin, cache)
         if cache[origin] is None:
             return candidate, "동일 도메인 추가 조회 보류", []
         rules, delay, pages = cache[origin]
@@ -94,7 +121,7 @@ def inspect_shop(row, cache, *, listing=False):
             return candidate, "동일 도메인 추가 조회 보류", []
         if candidate not in pages:
             time.sleep(delay)
-            page = collect.Page()
+            page = banners.Page() if candidate in banners.CDN else collect.Page()
             try:
                 page.feed(read(candidate))
                 page.close()
@@ -130,6 +157,21 @@ def run(start, batch):
         for index, path in enumerate([""] + LISTING_PATHS.get(home, [])):
             source = home.rstrip("/") + path if path else home
             _, memo, items = inspect_shop(dict(row, url=source), cache, listing=bool(index))
+            if not index and home in banners.CDN and cache.get(home[:-1]):
+                label = row["brand"] + " · 배너"
+                try:
+                    page = cache[home[:-1]][2][home]
+                    offers, count, details, errors = banners.scan(
+                        home, page, batch["time"], lambda url, **kw: extra(url, cache, **kw))
+                    label += f" (이미지 {count} · 기획전 {details} · 오류 {errors})"
+                    status = "후보 발견" if offers else (
+                        "배너 확인 필요" if errors or not count else "후보 없음 · 할인 근거 없음")
+                    batch["reports"].append((label, status, len(offers)))
+                    for url, title in offers.items():
+                        items.append(dict(brand=row["brand"], grade="B", title=title, url=url,
+                                          start="", end="", memo="배너·기획전 분석 · 할인 문구와 기간 원본 확인 필요"))
+                except Exception as exc:
+                    batch["reports"].append((label, "배너 분석 보류 · " + type(exc).__name__, 0))
             live = [x for x in items if not x["end"] or x["end"] >= batch["time"][:10]]
             if items and not live:
                 memo = "후보 없음 · 표시 기간 종료"
