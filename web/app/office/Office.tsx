@@ -3,6 +3,7 @@ import { useState, useEffect, useMemo } from "react";
 import { previewApi, type PreviewConfig } from "./preview-api";
 import { day } from "../../lib/domain";
 import { type Catalog, type Edit, type Feed, merge } from "./model";
+import FeedbackInbox, { type FeedbackRow } from "./FeedbackInbox";
 import Traffic from "./Traffic";
 import Editor from "./Editor";
 import List from "./List";
@@ -272,6 +273,7 @@ export default function Office({
         <small role="status">{busy ? "처리 중…" : message}</small>
       </div>
       {direct && <Traffic load={(days) => api("traffic", { days })} />}
+      {direct && <FeedbackInbox load={(before) => api<FeedbackRow[]>("feedback", { before })} />}
       {!local && (!waiting || waiting.length > 0) && (
         <details>
           <summary>일일 테스트 등록 대기 · {waiting ? waiting.length + "건" : "조회 실패"}</summary>

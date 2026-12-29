@@ -5,6 +5,7 @@ import type { Catalog, Row } from "./model";
 export type PreviewConfig = { url: string; key: string };
 type Input = {
   days?: number;
+  before?: number;
   email?: string;
   password?: string;
   revision?: number;
@@ -50,6 +51,12 @@ export function previewApi({ url, key }: PreviewConfig, expire: () => void) {
     if (action === "logout") {
       await client.auth.signOut({ scope: "local" });
       return;
+    }
+    if (action === "feedback") {
+      const { data, error, status } = await client.rpc("list_feedback", { before_id: body.before ?? null });
+      if (status === 401) expire();
+      if (error || !Array.isArray(data)) throw Error("의견 조회 실패");
+      return data;
     }
     if (action === "traffic") {
       const { data, error, status } = await client.rpc("traffic_report", { days: body.days });

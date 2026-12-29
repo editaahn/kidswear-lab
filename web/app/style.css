@@ -433,6 +433,25 @@ article:target {outline:3px solid var(--grape);scroll-margin:60px}
   overscroll-behavior: contain;
   padding: 2px;
 }
+.brand-filter-row { display: flex; align-items: center; }
+.brand-filter-row label {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  gap: 12px;
+  min-height: 52px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.brand-filter-row input {
+  width: 19px;
+  height: 19px;
+  flex-shrink: 0;
+  accent-color: var(--grape);
+  cursor: pointer;
+}
+.brand-filter-row label:has(:checked) { color: var(--grape); }
+.brand-filter-row button { display: grid; place-items: center; width: 44px; height: 44px; }
 .brand-results > form { padding-block: 20px; }
 .brand-results > form .brand-input { margin-top: 10px; }
 .brand-request {
@@ -462,3 +481,47 @@ article:target {outline:3px solid var(--grape);scroll-margin:60px}
 }
 .permission-help p { margin: 6px 0 0; color: #443d39; }
 .permission-help span { display: block; margin-top: 8px; font-size: 14px; }
+
+footer.wrap {
+  display: flex;
+  justify-content: center;
+  margin-top: 36px;
+  border-top: 1px solid #eee7e1;
+  padding: 24px 0 36px;
+}
+.feedback-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  color: var(--grape);
+  font-size: 15px;
+  font-weight: 700;
+}
+.feedback-link:hover { text-decoration: underline; text-underline-offset: 4px; }
+dialog.feedback {
+  width: min(460px, 94vw);
+  max-height: 90dvh;
+  padding: clamp(18px, 5vw, 28px);
+  color: var(--ink);
+  font-size: 16px;
+  text-align: left;
+}
+.feedback p { margin: 10px 0 20px; color: #706963; font-size: 15px; }
+.feedback fieldset { display: grid; gap: 16px; min-width: 0; }
+.feedback label { font-size: 15px; font-weight: 700; }
+.feedback label span { color: #706963; font-weight: 500; }
+.feedback :is(select, textarea, input[type=text]) {
+  display: block;
+  width: 100%;
+  font: 500 16px/1.5 SUIT, sans-serif;
+  padding: 11px 12px;
+  border-radius: 12px;
+  border: 1px solid #ddd6cf;
+  margin-top: 6px;
+}
+.feedback textarea { resize: vertical; min-height: 140px; }
+.feedback :focus-visible { outline: 2px solid var(--grape); outline-offset: 2px; }
+.feedback .feedback-consent { display: flex; gap: 9px; font-size: 13px; font-weight: 500; }
+.feedback-consent input { flex: none; width: 17px; height: 17px; accent-color: var(--grape); }
+.feedback [role=alert] { color: #a32738; font-size: 14px; }

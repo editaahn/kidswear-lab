@@ -11,7 +11,6 @@ import {
   ArrowUpRight,
   CalendarDays,
   X,
-  Check,
 } from "lucide-react";
 import {
   day,
@@ -235,15 +234,15 @@ export default function Calendar({
             </button>
             <h2>관심 브랜드 선택</h2>
             <BrandSearch brands={brands}>{(b) => (
-              <div key={b} className="flex items-center justify-between py-2">
-                <button
-                  aria-pressed={filter.includes(b)}
-                  className="pill"
-                  onClick={() => choose(toggle(filter, b))}
-                >
-                  {filter.includes(b) && <Check size={16} />}
+              <div key={b} className="brand-filter-row">
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={filter.includes(b)}
+                    onChange={() => choose(toggle(filter, b))}
+                  />
                   {b}
-                </button>
+                </label>
                 <button
                   aria-label={b + " 관심 설정"}
                   aria-pressed={likes.includes(b)}

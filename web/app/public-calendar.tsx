@@ -1,3 +1,4 @@
+import Feedback from "./Feedback";
 import { createClient } from "@supabase/supabase-js";
 import names from "../lib/brands.json";
 import { deals, demo } from "../lib/store";
@@ -26,7 +27,7 @@ export default async function Home() {
         demo={demo}
       />
       <footer className="wrap">
-        꼬마핏　·　행사 조건과 재고는 공식 판매처에서 최종 확인해 주세요.
+        <Feedback demo={demo} />
       </footer>
     </>
   );
