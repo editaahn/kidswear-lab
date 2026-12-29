@@ -72,3 +72,26 @@ class BannerTests(unittest.TestCase):
         read.side_effect = [brand_probe.Redirect(302, "/?lang=ko"), "home"]
         self.assertEqual(brand_probe.read_page(banners.TARTINE, rules), "home")
         sleep.assert_called_once_with(2)
+
+    @patch("banners.ocr", return_value="YEAR-END\nSHLE\nLAST WEEK")
+    def test_pimpollo_requires_matching_sale_link_for_uncertain_ocr(self, ocr):
+        home = banners.PIMPOLLO
+        prefix = banners.CDN[home]
+        page = banners.Page()
+        page.feed(f"""<li class="kd-sale"><a href="/product/list.html?cate_no=42">YEAR-END</a></li>
+            <script>var dfbm_src = '{prefix}appfiles/demo/config.js';</script>""")
+        paths = ["product/list.html?cate_no=11", "product/list.html?cate_no=42",
+                 "product/detail.html?product_no=42", "notice/read.html?no=42"]
+        entries = [dict(href=home + path, source=prefix+"demo.jpg", type_of="image") for path in paths]
+        script = json.dumps([dict(code="bn-main", activated=True, banners=entries),
+                             dict(code="bn-line", activated=False, banners=entries)])
+        self.assertEqual(len(list(banners.pimpollo_slides(script))), 4)
+        def fetch(url, binary=False):
+            return b"demo" if binary else script
+        offers, count, projects, errors = banners.scan(home, page, "2026-12-20 06:00", fetch)
+        self.assertEqual(offers, {home+paths[1]: "YEAR-END SALE"})
+        self.assertEqual((count, projects, errors), (1, 0, 0))
+        ocr.assert_called_once()
+        self.assertEqual(banners.evidence("Year-End\nSale"), "YEAR-END SALE")
+        self.assertFalse(banners.evidence("YEAR-END LAST WEEK", True))
+        self.assertFalse(banners.evidence("YEAR-END SALE 종료", True))
