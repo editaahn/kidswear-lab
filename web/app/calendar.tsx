@@ -230,7 +230,7 @@ export default function Calendar({
             >
               <X />
             </button>
-            <h2>관심 브랜드 선택</h2>
+            <h2>브랜드 선택</h2>
             <BrandSearch brands={brands}>{(b) => (
               <div key={b} className="brand-filter-row">
                 <label>

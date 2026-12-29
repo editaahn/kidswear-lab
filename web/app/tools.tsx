@@ -420,7 +420,6 @@ export function Tools({
                 )}
               </fieldset>
               <p>새로운 할인 행사가 있는 날에만 하루 한 번 알려드려요.</p>
-              <small><a href="/privacy" className="underline" target="_blank" rel="noopener noreferrer">개인정보 처리방침</a></small>
               {renew && <p>기존 알림은 일시 중지됐어요. 매일 새 행사 알림을 받으려면 다시 동의해 주세요.</p>}
               <div className="schedule">
                 <label>알림 시간 (한국)
@@ -498,6 +497,14 @@ export function Tools({
                   <p>브라우저 메뉴(⋮)에서 ‘앱 설치’ 또는 ‘홈 화면에 추가’를 선택해 주세요. 메뉴가 없다면 Chrome에서 열어 주세요.</p>
                 </details>
               )}
+              <a
+                className="block mx-auto w-fit py-1 text-center text-xs font-normal text-[#aaa] underline underline-offset-2 hover:text-neutral-600 focus-visible:text-neutral-600"
+                href="/privacy"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                개인정보 처리방침
+              </a>
             </>
           )}
         </dialog>
