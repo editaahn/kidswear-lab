@@ -3,7 +3,7 @@ import LaunchNotice from "./LaunchNotice";
 import {startTracking, track} from "../lib/track";
 import BrandSearch from "./BrandSearch";
 import { Share, Tools } from "./tools";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef, type ReactNode } from "react";
 import {
   ChevronLeft,
   ChevronRight,
@@ -36,6 +36,7 @@ export default function Calendar({
   events: Deal[];
   today: string;
 }) {
+  const [jump, setJump] = useState("");
   const [week, go] = useState(monday(today)),
     [date, pick] = useState(""),
     [filter, choose] = useState<string[]>([]),
@@ -54,18 +55,13 @@ export default function Calendar({
       warn(true);
     }
     const target = events.find((x) => location.hash === "#event-" + x.id);
+    if (target) setJump(target.id);
     if (target && target.start > today) go(monday(target.start));
     const id = setInterval(() => {
       if (day() !== today) location.reload();
     }, 30000);
     return () => clearInterval(id);
   }, [today]);
-  useEffect(() => {
-    if (location.hash.startsWith("#event-"))
-      document
-        .getElementById(location.hash.slice(1))
-        ?.scrollIntoView({ block: "center" });
-  }, [week]);
   function toggle(arr: string[], name: string) {
     return arr.includes(name) ? arr.filter((x) => x !== name) : [...arr, name];
   }
@@ -269,8 +265,13 @@ export default function Calendar({
           </h2>
           {date && <button onClick={() => pick("")}>주 전체 보기</button>}
         </div>
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {items.map((x) => (
+        <EventGrid
+          key={JSON.stringify([week, date, filter, liked, hideSale])}
+          items={items}
+          jump={jump}
+          clearJump={setJump}
+        >
+          {(x) => (
             <article id={"event-" + x.id} key={x.id}>
               <a onClick={() => track("deal")} href={x.url} target="_blank" rel="noopener noreferrer">
                 <span className="sr-only">판매처 행사 새 탭에서 열기 · </span>
@@ -304,8 +305,8 @@ export default function Calendar({
                 </button>
               </div>
             </article>
-          ))}
-        </div>
+          )}
+        </EventGrid>
         {!items.length && (
           <section className="empty">
             <CalendarDays size={32} />
@@ -327,6 +328,54 @@ export default function Calendar({
           </section>
         )}
       </main>
+    </>
+  );
+}
+
+const batch = 30;
+
+function EventGrid({ items, jump, clearJump, children }: {
+  items: Deal[];
+  jump: string;
+  clearJump: (id: string) => void;
+  children: (item: Deal) => ReactNode;
+}) {
+  const [limit, setLimit] = useState(batch);
+  const more = useRef<HTMLButtonElement>(null);
+  const hasMore = limit < items.length;
+
+  useEffect(() => {
+    if (!jump) return;
+    const index = items.findIndex((item) => item.id === jump);
+    if (index >= limit) {
+      setLimit((Math.floor(index / batch) + 1) * batch);
+      return;
+    }
+    document.getElementById("event-" + jump)?.scrollIntoView({ block: "center" });
+    clearJump("");
+  }, [jump, items, limit, clearJump]);
+
+  useEffect(() => {
+    if (!hasMore || !more.current || !window.IntersectionObserver) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) setLimit(limit + batch);
+    }, { rootMargin: "0px 0px 350px" });
+    observer.observe(more.current);
+    return () => observer.disconnect();
+  }, [limit, hasMore]);
+
+  return (
+    <>
+      <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        {items.slice(0, limit).map(children)}
+      </div>
+      {hasMore && (
+        <div className="flex justify-center mt-4">
+          <button ref={more} className="pill" onClick={() => setLimit(limit + batch)}>
+            행사 더 보기
+          </button>
+        </div>
+      )}
     </>
   );
 }
