@@ -5,7 +5,7 @@ import re
 import socket
 import time
 from http.client import HTTPSConnection
-from urllib.parse import urlencode, urlsplit
+from urllib.parse import urlencode, urljoin, urlsplit
 from urllib.robotparser import RobotFileParser
 
 import banners
@@ -45,6 +45,32 @@ def discover(name):
     return "https://" + site.netloc + "/" if site.scheme == "https" else ""
 
 
+class Redirect(ValueError):
+    def __init__(self, status, location):
+        super().__init__(f"HTTP {status}")
+        self.location = location
+
+
+def read_page(url, rules=None, delay=2):
+    try:
+        return read(url)
+    except Redirect as redirect:
+        if not url.startswith(banners.TARTINE) or not redirect.location:
+            raise
+        target = urljoin(url, redirect.location).split("#")[0]
+        if target == url or not target.startswith(banners.TARTINE):
+            raise
+        target = monitor.public_url(target)
+        path = urlsplit(target).path
+        if rules is None:
+            if path != "/robots.txt":
+                raise
+        elif path not in (urlsplit(url).path, "/index.html") or not rules.can_fetch(collect.BOT, target):
+            raise
+        time.sleep(delay)
+        return read(target)
+
+
 def read(url, *, binary=False):
     # Connect to the checked address without resolving again or following redirects.
     u = urlsplit(url)
@@ -60,6 +86,8 @@ def read(url, *, binary=False):
         res = conn.getresponse()
         if res.status == 404 and u.path == "/robots.txt":
             return ""
+        if res.status in (301, 302, 303, 307, 308):
+            raise Redirect(res.status, res.getheader("Location"))
         if res.status != 200:
             raise ValueError(f"HTTP {res.status}")
         raw = res.read(3_000_001)
@@ -78,7 +106,7 @@ def policy(origin, cache):
     if origin not in cache:
         cache[origin] = None
         rules = RobotFileParser()
-        rules.parse(read(origin + "/robots.txt").splitlines())
+        rules.parse(read_page(origin + "/robots.txt").splitlines())
         rate = rules.request_rate(collect.BOT)
         delay = max(2, rules.crawl_delay(collect.BOT) or 0, rate.seconds if rate else 0)
         cache[origin] = (rules, delay, {})
@@ -103,6 +131,7 @@ def extra(url, cache, *, binary=False):
 
 
 def inspect_shop(row, cache, *, listing=False):
+    stage = "주소"
     candidate = ""
     items = []
     try:
@@ -111,7 +140,9 @@ def inspect_shop(row, cache, *, listing=False):
             return "", "공식몰을 특정하지 못했습니다. 검수에서 주소를 입력하세요.", []
         candidate = monitor.public_url(source)
         origin = "https://" + urlsplit(candidate).netloc
+        stage = "접근 규칙"
         policy(origin, cache)
+        stage = "페이지"
         if cache[origin] is None:
             return candidate, "동일 도메인 추가 조회 보류", []
         rules, delay, pages = cache[origin]
@@ -123,7 +154,7 @@ def inspect_shop(row, cache, *, listing=False):
             time.sleep(delay)
             page = banners.Page() if candidate in banners.CDN else collect.Page()
             try:
-                page.feed(read(candidate))
+                page.feed(read_page(candidate, rules, delay))
                 page.close()
             except Exception:
                 cache[origin] = None
@@ -145,7 +176,7 @@ def inspect_shop(row, cache, *, listing=False):
         return candidate, memo, items
     except Exception as exc:
         reason = str(exc) if re.fullmatch(r"HTTP \d{3}", str(exc)) else type(exc).__name__
-        return candidate, "공식몰 확인 필요 · " + reason, []
+        return candidate, f"공식몰 확인 필요 · {stage} {reason}", []
 
 
 def run(start, batch):

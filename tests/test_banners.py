@@ -58,3 +58,17 @@ class BannerTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 brand_probe.extra("https://shop.invalid/" + name, cache, binary=True)
         self.assertEqual(read.call_count, 2)
+
+    @patch("brand_probe.monitor.public_url", side_effect=lambda u: u)
+    @patch("brand_probe.time.sleep")
+    @patch("brand_probe.read")
+    def test_scoped_redirect(self, read, sleep, validate):
+        rules = brand_probe.RobotFileParser()
+        rules.parse(["User-agent: *", "Disallow: /index.html"])
+        for target in ("//other.invalid/", "/index.html", "/login", "/"):
+            read.side_effect = [brand_probe.Redirect(302, target)]
+            with self.assertRaises(brand_probe.Redirect):
+                brand_probe.read_page(banners.TARTINE, rules)
+        read.side_effect = [brand_probe.Redirect(302, "/?lang=ko"), "home"]
+        self.assertEqual(brand_probe.read_page(banners.TARTINE, rules), "home")
+        sleep.assert_called_once_with(2)
