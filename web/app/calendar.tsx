@@ -1,4 +1,5 @@
 "use client";
+import LaunchNotice from "./LaunchNotice";
 import {startTracking, track} from "../lib/track";
 import BrandSearch from "./BrandSearch";
 import { Share, Tools } from "./tools";
@@ -120,6 +121,7 @@ export default function Calendar({
       </header>
       {tracking === "sample" && <a className="demo block" href="/?view=metrics">미리보기 · 이 탭의 유입 통계 확인하기 →</a>}
       {demo && <div className="demo">미리보기 · 가상 행사 데이터입니다</div>}
+      <LaunchNotice />
       <main className="wrap">
         <section className="hero">
           <div>
