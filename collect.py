@@ -24,7 +24,7 @@ ALIASES = dict(zip(["탑텐키즈","폴햄키즈","프로젝트키즈","네파�
                    ["toptenkids","polhamkids","projectkids","nepakids","bekiz","leekids","jeepkids"]))
 # URL paths identify where to look, never whether the link offers a discount.
 NON_OFFER = re.compile(
-    r"당첨자|리뷰|종료|발표|공지사항|고객센터|장바구니|마이쿠폰|쿠폰내역|쿠폰함|"
+    r"신규\s*(?:회원|가입)|^회원\s*전용\s*특가$|카카오\s*(?:1초|간편)\s*가입|당첨자|리뷰|종료|발표|공지사항|고객센터|장바구니|마이쿠폰|쿠폰내역|쿠폰함|"
     r"친구\s*추가|회원\s*가입|첫\s*구매|카플친|할인\s*(?:제외|불가|안내)|정상가만|"
     r"할인율\s*순|다운로드\s*센터|적립률|무료배송\s*쿠폰", re.I)
 SALE = re.compile(
@@ -204,7 +204,7 @@ def candidates(source, brands, page):
         if source in LISTINGS and not target and not re.search(r"/(article|board|product|events?)(/|\.)", path):
             continue
         stats["scope"] += 1
-        if excluded(title, path):
+        if "${" in title or "{{" in title or excluded(title, path):
             continue
         memo = "기간과 할인 조건 확인 필요"
         if not promotion(title, path):

@@ -42,3 +42,37 @@ class BrandProbeTests(unittest.TestCase):
         self.assertEqual(brand_probe.discover("Test"), "https://shop.invalid/")
         self.assertFalse(brand_probe.discover("http://localhost"))
         download.assert_called_once()
+
+    @patch("brand_probe.time.sleep")
+    @patch("brand_probe.monitor.public_url", side_effect=lambda url: url)
+    @patch("brand_probe.read")
+    def test_all_listing_routes(self, read, validate, sleep):
+        self.assertEqual(len(brand_probe.LISTING_PATHS), 12)
+        routes = {"brand": "가상", "url": "https://shop.invalid/"}
+        home = '<a href="/event/1">겨울 할인</a>'
+        extra = home + """
+          <a href="/event/2">연말 특가 2026.12.01 ~ 2026.12.31</a>
+          <a href="/event/3">봄 특가 2026.03.01 ~ 2026.03.31</a>
+          <a href="/event/4">신규회원 20% 쿠폰</a>
+          <a href="/event/5">${eventStart} 겨울 할인</a>
+        """
+        read.side_effect = ["", home, extra]
+        with patch.dict(brand_probe.LISTING_PATHS, {routes["url"]: ["/list"]}):
+            brand_probe.run({"reviewed":[routes]}, self.batch)
+        self.assertEqual([x["end"] for x in self.batch["items"]], ["", "2026-12-31"])
+        self.assertEqual(read.call_count, 3)
+        self.assertEqual(len(self.batch["reports"]), 2)
+
+    @patch("brand_probe.time.sleep")
+    @patch("brand_probe.monitor.public_url", side_effect=lambda url: url)
+    @patch("brand_probe.read")
+    def test_listing_access_limits(self, read, validate, sleep):
+        row = {"brand":"가상", "url":"https://shop.invalid/"}
+        with patch.dict(brand_probe.LISTING_PATHS, {row["url"]: ["/list"]}):
+            for replies in (["User-agent: *\nDisallow: /list", "<a href='/'>홈</a>"],
+                            ["", ValueError("HTTP 403")]):
+                read.reset_mock()
+                read.side_effect = replies
+                brand_probe.run({"reviewed":[row]}, self.batch)
+                self.assertEqual(read.call_count, 2)
+                self.assertIn("보류", self.batch["reports"][-1][1])
