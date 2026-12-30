@@ -537,3 +537,44 @@ dialog.feedback {
 }
 .launch svg { display: inline-block; vertical-align: -3px; margin-right: 7px; color: var(--grape); }
 .launch strong { font-weight: 900; }
+article[data-shared] { outline: 3px solid var(--grape); }
+.share-notice { background: #fff2c8; padding: 12px; text-align: center; }
+.brand-intro, .invite {
+  background: linear-gradient(115deg, #f6ecff, #fff2e4);
+  border-radius: 20px;
+  padding: 26px 18px;
+  text-align: center;
+}
+.brand-intro p { color: #655969; font-size: 15px; }
+.brand-controls, .invite {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 20px;
+}
+.brand-controls .alerts { color: var(--ink); }
+.brand-more, .brand-jump, .all-deals {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--grape);
+  font-size: 14px;
+  font-weight: 700;
+  min-height: 44px;
+}
+.brand-more { padding: 0 8px; flex-shrink: 0; font-size: 13px; }
+.brand-more:hover, .brand-jump:hover, .all-deals:hover { text-decoration: underline; }
+.brand-jump { justify-content: flex-start; margin: -12px 0 12px; }
+.all-deals, .invite { margin-top: 32px; }
+.invite { gap: 12px 24px; font-weight: 700; }
+.week-share { width: min(490px, 92vw); padding: 22px; }
+.week-share img { border-radius: 14px; }
+@media (max-width: 480px) {
+  .brand-controls { gap: 8px; }
+  .brand-controls .alerts { width: 100%; }
+  .week-share { padding: 18px; }
+  .week-share .pill, .week-share .primary { padding: 7px; font-size: 13px; }
+  .dates > div:first-child > div:first-child { gap: 2px; }
+}

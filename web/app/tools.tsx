@@ -1,7 +1,7 @@
 "use client";
-import { siteOrigin } from "../lib/site-origin";
+import { Share } from "./Sharing";
 import { useEffect, useRef, useState } from "react";
-import { Bell, BellRing, Share2, X } from "lucide-react";
+import { Bell, BellRing, X } from "lucide-react";
 import { attribution, track } from "../lib/track";
 import type { Preferences } from "../lib/alerts";
 type Prompt = Event & { prompt: () => Promise<void> };
@@ -33,11 +33,18 @@ export function Tools({
   brands,
   likes,
   saveLikes,
+  brand,
 }: {
+  brand?: string;
   brands: string[];
   likes: string[];
   saveLikes: (names: string[]) => void;
 }) {
+  // A brand landing page only preselects a draft. Saving still requires consent.
+  function initialDraft(settings: Preferences, names: string[]): Preferences {
+    if (!brand) return { ...settings, brands: names };
+    return { ...settings, brands: Array.from(new Set([brand, ...names, ...settings.brands])) };
+  }
   const [saved, remember] = useState<Preferences>(defaults),
     [draft, edit] = useState<Preferences>(defaults);
   const [canTest, setCanTest] = useState(false);
@@ -164,7 +171,7 @@ export function Tools({
       queueMicrotask(() => track("alerts"));
       try {
         const stored = JSON.parse(localStorage.getItem("kidsdeal.likes") || "[]");
-        if (Array.isArray(stored)) edit({...defaults, brands: stored.filter(b => typeof b === "string")});
+        if (Array.isArray(stored)) edit(initialDraft(defaults, stored.filter(b => typeof b === "string")));
       } catch { /* Storage unavailable */ }
       show(true);
       if (!inKakao) {
@@ -220,10 +227,7 @@ export function Tools({
           };
           remember(current);
           setActive(true);
-          edit({
-            ...current,
-            brands: JSON.parse(localStorage.getItem("kidsdeal.likes") || "[]"),
-          });
+          edit(initialDraft(current, JSON.parse(localStorage.getItem("kidsdeal.likes") || "[]")));
         }
       }
       const config = await response.json();
@@ -311,7 +315,7 @@ export function Tools({
         className="pill alerts"
         onClick={() => {
           track("alerts");
-          edit({ ...saved, brands: likes });
+          edit(initialDraft(saved, likes));
           if (kakao) {
             const url = new URL(location.href);
             url.searchParams.set("notify", "1");
@@ -323,7 +327,7 @@ export function Tools({
         aria-haspopup="dialog"
       >
         {active ? <BellRing size={17} /> : <Bell size={17} />}
-        {active ? "알림 설정" : "알림 받기"}
+        {active ? "알림 설정" : brand ? "이 브랜드 알림 받기" : "알림 받기"}
       </button>
       {syncError && (
         <small role="alert">
@@ -399,7 +403,7 @@ export function Tools({
                       관심 브랜드 선택 · {draft.brands.length}개
                     </summary>
                     <div className="push-brands">
-                      {brands.map((b) => (
+                      {(brand ? [brand, ...brands.filter(b => b !== brand)] : brands).map((b) => (
                         <button
                           key={b}
                           aria-pressed={draft.brands.includes(b)}
@@ -510,47 +514,5 @@ export function Tools({
         </dialog>
       )}
     </>
-  );
-}
-export function Share({
-  copy = false,
-  url: link,
-  title,
-}: {
-  copy?: boolean;
-  url?: string;
-  title?: string;
-}) {
-  const [status, set] = useState("");
-  async function share() {
-    if (link) track("share");
-    const url = link ?? siteOrigin(location.origin) + location.pathname;
-    if (!copy && navigator.share) {
-      try {
-        await navigator.share({ title: title ?? document.title, url });
-        return;
-      } catch (e) {
-        if ((e as Error).name === "AbortError") return;
-      }
-    }
-    try {
-      await navigator.clipboard.writeText(url);
-      set("링크를 복사했어요");
-    } catch {
-      window.prompt("링크를 복사하세요", url);
-    }
-  }
-  return (
-    <button
-      className={link ? "card-share" : "pill"}
-      onClick={share}
-      aria-label={title ? title + " 공유하기" : undefined}
-    >
-      <span className="sr-only" role="status">
-        {status}
-      </span>
-      <Share2 size={17} />
-      {status || (copy ? "링크 복사" : "공유")}
-    </button>
   );
 }

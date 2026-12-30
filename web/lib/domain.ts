@@ -83,3 +83,35 @@ export function weekly(items: Deal[], week: string, today: string) {
       );
     });
 }
+
+export type ShareKind = "brand" | "event" | "week";
+export function sharePath(kind: ShareKind, value: string) {
+  const key = encodeURIComponent(value);
+  return kind === "brand" ? "/brands/" + key : "/share/" + kind + "/" + key;
+}
+export const imagePath = (kind: ShareKind, value: string) =>
+  "/share-image/" + kind + "/" + encodeURIComponent(value);
+
+export function brandDeals(events: Deal[], brand: string, today: string) {
+  return events
+    .filter(x => x.brand === brand && (!x.end || x.end >= today))
+    .sort((a,b) =>
+      Number(a.start > today) - Number(b.start > today) ||
+      (a.start > today ? a.start.localeCompare(b.start) : 0) ||
+      Number(!a.end) - Number(!b.end) ||
+      a.end.localeCompare(b.end) || a.id.localeCompare(b.id));
+}
+
+export function weekSummary(items: Deal[], week: string) {
+  const unique = new Set<string>();
+  const picks = items.filter(x => {
+    if (unique.has(x.brand)) return false;
+    unique.add(x.brand);
+    return true;
+  });
+  return {
+    range: md(week) + " – " + md(shift(week, 6)),
+    counts: unique.size + "개 브랜드 · 행사 " + items.length + "건",
+    picks: picks.slice(0, 3),
+  };
+}

@@ -1,35 +1,47 @@
 import Feedback from "./Feedback";
-import { createClient } from "@supabase/supabase-js";
-import names from "../lib/brands.json";
-import { deals, demo } from "../lib/store";
-import { day } from "../lib/domain";
+import { catalog } from "../lib/catalog";
+import { demo } from "../lib/store";
 import Calendar from "./calendar";
-export const dynamic = "force-dynamic";
-export default async function Home() {
-  const today = day();
-  const events = (await deals()).filter((x) => !x.end || x.end >= today);
-  const registered: string[] = demo ? [] : [...names];
-  if (!demo && process.env.SUPABASE_URL && process.env.SUPABASE_ANON_KEY) {
-    const db = createClient(
-      process.env.SUPABASE_URL,
-      process.env.SUPABASE_ANON_KEY,
-    );
-    const { data } = await db.rpc("reviewed_brand_names");
-    if (Array.isArray(data)) registered.push(...data);
-  }
+
+export default async function PublicCalendar({
+  brand,
+  eventId,
+  initialWeek,
+  notice,
+}: {
+  brand?: string;
+  eventId?: string;
+  initialWeek?: string;
+  notice?: string;
+} = {}) {
+  const { today, events, registered } = await catalog();
   return (
     <>
       <Calendar
-        tracking={process.env.VERCEL_ENV === "preview" ? "sample" : !demo && process.env.VERCEL_ENV === "production" ? "live" : undefined}
-        events={events}
+        tracking={
+          process.env.VERCEL_ENV === "preview"
+            ? "sample"
+            : !demo && process.env.VERCEL_ENV === "production"
+              ? "live"
+              : undefined
+        }
+        events={brand ? events.filter((x) => x.brand === brand) : events}
+        brand={brand}
+        eventId={eventId}
+        initialWeek={initialWeek}
+        notice={notice}
         today={today}
         registered={registered}
         demo={demo}
       />
       <footer className="wrap">
         <Feedback demo={demo} />
-        <span aria-hidden="true" className="mx-3 self-center">·</span>
-        <a className="feedback-link" href="/privacy">개인정보 처리방침</a>
+        <span aria-hidden="true" className="mx-3 self-center">
+          ·
+        </span>
+        <a className="feedback-link" href="/privacy">
+          개인정보 처리방침
+        </a>
       </footer>
     </>
   );

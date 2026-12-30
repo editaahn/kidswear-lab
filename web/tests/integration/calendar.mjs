@@ -5,7 +5,7 @@ import { once } from "node:events";
 import { mkdtemp, mkdir, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { day, shift } from "../../lib/domain.ts";
+import { day, shift, monday } from "../../lib/domain.ts";
 
 test("관리자 발행부터 공개 캘린더와 판매처 연결과 발행 철회까지", async (t) => {
   const root = process.cwd();
@@ -19,7 +19,7 @@ test("관리자 발행부터 공개 캘린더와 판매처 연결과 발행 철�
   await writeFile(join(dir, "admin/catalog.json"),
     '{"brands":[{"brand":"테스트브랜드","url":"https://shop.example.org"},{"brand":"다음브랜드","url":"https://shop.example.org"}],"events":[]}');
   process.chdir(join(dir, "web"));
-  for (const path of [".next", "node_modules", "next.config.mjs"])
+  for (const path of [".next", "node_modules", "next.config.mjs", "public"])
     await symlink(join(root, path), path);
   delete process.env.SUPABASE_URL;
   process.env.KIDSDEAL_DEMO = "0";
@@ -107,6 +107,26 @@ test("관리자 발행부터 공개 캘린더와 판매처 연결과 발행 철�
     assert.match(page, /패딩 20% 할인/);
     assert.ok(page.includes('href="' + event.url + '" target="_blank" rel="noopener noreferrer"'));
     assert.match(page, /WINTER_OFFER 공유하기/);
+    const shared = await get("/share/event/" + event.id);
+    assert.ok(shared.includes("/share-image/event/" + event.id));
+    assert.ok(shared.includes('data-shared="true"'));
+    const week = await get("/share/week/" + monday(today));
+    assert.ok(week.includes("/share-image/week/" + monday(today)));
+    await get("/share/week/2026-02-30", 404);
+    const brandPath = "/brands/" + encodeURIComponent(event.brand);
+    const brandPage = await get(brandPath);
+    assert.match(brandPage, /테스트브랜드 할인 행사/);
+    assert.match(brandPage, /WINTER_OFFER/);
+    assert.doesNotMatch(brandPage, /FUTURE_OFFER/);
+    await get("/brands/unknown-brand", 404);
+    for (const path of ["brand/"+encodeURIComponent(event.brand), "week/"+monday(today), "event/"+event.id]) {
+      const response = await fetch(site + "/share-image/" + path);
+      assert.equal(response.status, 200);
+      assert.match(response.headers.get("content-type"), /image\/png/);
+      const png = Buffer.from(await response.arrayBuffer());
+      assert.equal(png.readUInt32BE(16), 1200);
+      assert.equal(png.readUInt32BE(20), 630);
+    }
     await get(detail, 404);
     assert.equal(JSON.parse(await get(api + "/" + event.id)).url, event.url);
     const filtered = JSON.parse(await get(api + "?brand=" + event.brand));
@@ -118,6 +138,7 @@ test("관리자 발행부터 공개 캘린더와 판매처 연결과 발행 철�
       start: yesterday, end: yesterday, verified: yesterday, title: "HIDDEN_TITLE" }]));
     assert.deepEqual(JSON.parse(await get(api)), []);
     await get("/");
+    assert.match(await get("/share/event/" + event.id), /공개가 끝난 행사/);
     await get(detail, 404);
     await get(api + "/" + event.id, 404);
     await publish([event]);

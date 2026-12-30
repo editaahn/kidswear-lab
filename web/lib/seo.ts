@@ -2,7 +2,12 @@ import { publicOrigin } from "./site-origin";
 import type { Metadata } from "next";
 import { demo, origin } from "./store";
 
-export const home = new URL("/", process.env.VERCEL_ENV === "production" ? publicOrigin : origin).href;
+const previewHost = process.env.VERCEL_ENV === "preview" && process.env.VERCEL_URL;
+export const home = new URL(
+  "/",
+  previewHost ? "https://" + previewHost :
+    process.env.VERCEL_ENV === "production" ? publicOrigin : origin,
+).href;
 export const indexable =
   !demo &&
   process.env.VERCEL_ENV !== "preview" &&
