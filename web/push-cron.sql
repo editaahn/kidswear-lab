@@ -22,7 +22,7 @@ begin
   select encode(extensions.hmac('kkomafit:POST:/api/digest:'||ts,hash,'sha256'),'hex')
     into strict signature from kidsdeal.push_config;
   return net.http_post(
-    url := 'https://kkomafit.vercel.app/api/digest',
+    url := 'https://www.kkoma.fit/api/digest',
     headers := jsonb_build_object('Authorization','Digest '||ts||'.'||signature),
     body := '{}'::jsonb, timeout_milliseconds := 65000);
 end $$;

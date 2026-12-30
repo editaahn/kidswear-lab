@@ -1,3 +1,4 @@
+import { publicOrigin } from "../../../lib/site-origin";
 import { validCron } from "../../../lib/digest-auth";
 import { createRemoteJWKSet, jwtVerify } from "jose";
 import { configured, deliver, pushRpc } from "../../../lib/cloud-push";
@@ -25,7 +26,7 @@ export async function POST(req: Request) {
       if (!auth?.startsWith("Bearer ")) throw Error();
       const { payload } = await jwtVerify(auth.slice(7), keys, {
         issuer,
-        audience: new URL(origin).origin,
+        audience: process.env.VERCEL_ENV === "production" ? publicOrigin : new URL(origin).origin,
         algorithms: ["RS256"],
         clockTolerance: 10,
         maxTokenAge: "5m",
