@@ -567,8 +567,8 @@ article[data-shared] { outline: 3px solid var(--grape); }
 .brand-more { padding: 0 8px; flex-shrink: 0; font-size: 13px; }
 .brand-more:hover, .brand-jump:hover, .all-deals:hover { text-decoration: underline; }
 .brand-jump { justify-content: flex-start; margin: -12px 0 12px; }
-.all-deals, .invite { margin-top: 32px; }
-.invite { gap: 12px 24px; font-weight: 700; }
+.all-deals { margin-top: 32px; }
+.invite { grid-column: 1 / -1; margin-top: 0; gap: 12px 24px; font-weight: 700; }
 .week-share { width: min(490px, 92vw); padding: 22px; }
 .week-share img { border-radius: 14px; }
 @media (max-width: 480px) {

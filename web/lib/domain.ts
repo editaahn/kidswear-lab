@@ -103,15 +103,41 @@ export function brandDeals(events: Deal[], brand: string, today: string) {
 }
 
 export function weekSummary(items: Deal[], week: string) {
-  const unique = new Set<string>();
-  const picks = items.filter(x => {
-    if (unique.has(x.brand)) return false;
-    unique.add(x.brand);
-    return true;
-  });
+  const unique = new Set(items.map(x => x.brand));
   return {
     range: md(week) + " – " + md(shift(week, 6)),
     counts: unique.size + "개 브랜드 · 행사 " + items.length + "건",
-    picks: picks.slice(0, 3),
   };
+}
+
+// Keep qualifiers with the rate, even when the title is too long for the image.
+function discountLabel(item: Deal) {
+  for (const field of [item.title, item.terms]) {
+    const text = (field || "").normalize("NFKC");
+    const rates = /(?:(?:최대|추가|쿠폰|최소|up to|~)\s*)?(\d{1,3}(?:\.\d+)?)\s*%(?:\s*(?:할인|쿠폰|off|sale|세일))?/gi;
+    for (const match of text.matchAll(rates)) {
+      const before = text.slice(0, match.index).trimEnd();
+      const after = text.slice(match.index + match[0].length).trimStart();
+      if (/[\d.]$/.test(text.slice(0, match.index)) || +match[1] <= 0 || +match[1] > 100) continue;
+      if (/(적립|캐시백|포인트|증정|확률|당첨|환급|(?:^|\s)(?:면|울|다운)|코튼|순면|소재|함량|cotton)$/i.test(before) ||
+          /^(적립|캐시백|포인트|증정|확률|당첨|환급|코튼|순면|소재|함량|cotton)/i.test(after)) continue;
+      return match[0].trim().replace(/\s+/g, " ");
+    }
+  }
+}
+
+export function weekHighlights(items: Deal[], today: string) {
+  const picks: (Deal & { discount: string })[] = [];
+  const seen = new Set<string>();
+  for (const item of items) {
+    if (item.start > today || (item.end && item.end < today)) continue;
+    const key = item.brand.normalize("NFKC").replace(/\s/g, "").toLowerCase();
+    if (seen.has(key)) continue;
+    const discount = discountLabel(item);
+    if (!discount) continue;
+    picks.push({ ...item, discount });
+    seen.add(key);
+    if (picks.length === 3) break;
+  }
+  return picks;
 }

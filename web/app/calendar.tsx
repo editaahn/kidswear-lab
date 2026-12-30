@@ -477,6 +477,17 @@ export default function Calendar({
             <EventGrid
               key={JSON.stringify([week, date, filter, liked, hideSale])}
               items={items}
+              insert={
+                <section className="invite">
+                  <p>같이 아이 키우는 친구에게도 알려주세요 💜</p>
+                  <button className="primary" onClick={() => setSharing(true)}>
+                    <Share2 size={16} />
+                    {current
+                      ? "이번 주 할인 정보 공유하기"
+                      : "선택한 주 할인 정보 공유하기"}
+                  </button>
+                </section>
+              }
               jump={jump}
               clearJump={setJump}
             >
@@ -502,17 +513,6 @@ export default function Calendar({
                 </button>
               </section>
             )}
-            {all.length > 0 && (
-              <section className="invite">
-                <p>같이 아이 키우는 친구에게도 알려주세요 💜</p>
-                <button className="primary" onClick={() => setSharing(true)}>
-                  <Share2 size={16} />
-                  {current
-                    ? "이번 주 할인 정보 공유하기"
-                    : "선택한 주 할인 정보 공유하기"}
-                </button>
-              </section>
-            )}
             {sharing && (
               <WeekShare
                 week={week}
@@ -533,16 +533,20 @@ function EventGrid({
   items,
   jump,
   clearJump,
+  insert,
   children,
 }: {
   items: Deal[];
   jump: string;
   clearJump: (id: string) => void;
+  insert?: ReactNode;
   children: (item: Deal) => ReactNode;
 }) {
   const [limit, setLimit] = useState(batch);
   const more = useRef<HTMLButtonElement>(null);
   const hasMore = limit < items.length;
+  // Leave at least one event below the invitation, even in short filtered lists.
+  const split = insert && items.length > 5 ? Math.min(6, items.length - 1) : 0;
 
   useEffect(() => {
     if (!jump) return;
@@ -572,7 +576,9 @@ function EventGrid({
   return (
     <>
       <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-        {items.slice(0, limit).map(children)}
+        {items.slice(0, split).map(children)}
+        {split > 0 && insert}
+        {items.slice(split, limit).map(children)}
       </div>
       {hasMore && (
         <div className="flex justify-center mt-4">

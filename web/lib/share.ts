@@ -12,6 +12,7 @@ import {
   validDate,
   weekly,
   weekSummary,
+  weekHighlights,
   type Deal,
   type ShareKind,
 } from "./domain";
@@ -23,7 +24,7 @@ export type Preview = {
   kicker: string;
   title: string;
   description: string;
-  picks: Deal[];
+  picks: (Deal & { discount?: string })[];
   expired?: boolean;
 };
 
@@ -81,10 +82,9 @@ export const preview = cache(
         };
     }
     if (kind === "week" && value >= monday(today)) {
-      const { range, counts, picks } = weekSummary(
-        weekly(events, value, today),
-        value,
-      );
+      const items = weekly(events, value, today);
+      const { range, counts } = weekSummary(items, value);
+      const picks = weekHighlights(items, today);
       return {
         kind,
         value,

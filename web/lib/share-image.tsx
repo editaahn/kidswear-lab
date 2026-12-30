@@ -161,7 +161,18 @@ export async function renderPreview(info: Preview) {
                 />
                 {info.kind === "brand"
                   ? clean(periodLabel(x, true))
-                  : clip(x.brand, 17)}
+                  : clip(x.brand, 10)}
+                {x.discount && (
+                  <span
+                    style={{
+                      marginLeft: "auto",
+                      fontSize: 23,
+                      color: "#74458b",
+                    }}
+                  >
+                    {clean(x.discount)}
+                  </span>
+                )}
               </div>
               <div style={{ fontSize: 30, marginTop: 9 }}>
                 {clip(x.title, 15) || "할인 행사"}

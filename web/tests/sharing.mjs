@@ -5,6 +5,7 @@ import {
   sharePath,
   imagePath,
   weekSummary,
+  weekHighlights,
   weekly,
 } from "../lib/domain.ts";
 
@@ -15,6 +16,7 @@ const sale = {
   id: "1",
   brand,
   title: "겨울 행사",
+  terms: "최대 30% 할인",
   start: week,
   end: today,
   url: "https://example.org/",
@@ -59,8 +61,37 @@ test("shared week counts all deals and highlights up to three distinct brands", 
   assert.equal(summary.range, "12.28 – 01.03");
   assert.equal(summary.counts, "4개 브랜드 · 행사 5건");
   assert.deepEqual(
-    summary.picks.map((x) => x.id),
+    weekHighlights(rows, today).map((x) => x.id),
     ["1", "5", "6"],
   );
   assert.equal(weekSummary([], week).counts, "0개 브랜드 · 행사 0건");
+});
+
+test("today's highlights keep the first eligible rate per normalized brand", () => {
+  const rows = [
+    expired,
+    { ...other, start: "2026-12-31", end: "2027-01-01" },
+    { ...sale, terms: "특가" },
+    { ...sale, id: "8", title: "겨울 20% 쿠폰" },
+    { ...sale, id: "9", brand: "가상키즈&CO.", title: "50% 할인" },
+    { ...permanent, brand: "상설", terms: "면 100% · 최대 35％ 할인" },
+  ];
+  assert.deepEqual(
+    weekHighlights(rows, today).map((x) => [x.id, x.discount]),
+    [
+      ["8", "20% 쿠폰"],
+      ["3", "최대 35% 할인"],
+    ],
+  );
+});
+
+test("do not fill the weekly preview with non-discounts or upcoming offers", () => {
+  const rows = [
+    "포인트 5% 적립",
+    "100% 코튼",
+    "0%",
+    "120% 할인",
+    "정액 1만원 쿠폰",
+  ].map((terms) => ({ ...sale, terms }));
+  assert.deepEqual(weekHighlights([...rows, future], today), []);
 });
