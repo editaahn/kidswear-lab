@@ -13,34 +13,74 @@ jobs:
           THREADS_ACCESS_TOKEN: ${{ secrets.THREADS_ACCESS_TOKEN }}
         run: |
           python3 - <<'PY'
+          from contextlib import closing
           import http.client, json, os
-          checked = 0
-          failed = False
-          for channel, host, path in [
-              ('INSTAGRAM', 'graph.instagram.com', '/me?fields=username'),
-              ('THREADS', 'graph.threads.net', '/v1.0/me?fields=username'),
-          ]:
+
+          def username(account):
+              name = account['username']
+              if not isinstance(name, str) or not name or any(c.isspace() for c in name):
+                  raise ValueError
+              return name.lower()
+
+          def verify(channel, payload):
+              if channel == 'THREADS':
+                  return username(payload) == 'kkoma.fit'
+
+              paging = payload.get('paging', {})
+              if not isinstance(paging, dict) or 'next' in paging:
+                  return False
+              accounts = payload['data']
+              if not isinstance(accounts, list):
+                  return False
+              matched = False
+              for account in accounts:
+                  identifier = account['id']
+                  if not isinstance(identifier, str) or not identifier.isascii() or not identifier.isdigit():
+                      return False
+                  if username(account) == 'kkoma.fit':
+                      matched = True
+              return matched
+
+          def reject_constant(_):
+              raise ValueError
+
+          def check(channel, host, path):
               token = os.environ.get(channel + '_ACCESS_TOKEN', '').strip()
               if not token:
-                  print(f'{channel}: skipped (token not configured)')
-                  continue
-              checked += 1
-              conn = http.client.HTTPSConnection(host, timeout=15)
+                  return False, 'missing token'
+              diagnostic = ''
               try:
-                  conn.request('GET', path, headers={'Authorization': 'Bearer ' + token})
-                  response = conn.getresponse()
-                  if response.status != 200:
-                      print(f'{channel}: HTTP {response.status}')
-                      failed = True
-                  elif json.load(response).get('username', '').lower() != 'kkoma.fit':
-                      print(f'{channel}: unexpected or missing account')
-                      failed = True
-                  else:
-                      print(f'{channel}: @kkoma.fit verified (read only)')
+                  with closing(http.client.HTTPSConnection(host, timeout=15)) as conn:
+                      conn.request('GET', path, headers={'Authorization': 'Bearer ' + token})
+                      response = conn.getresponse()
+                      status = response.status
+                      if type(status) is not int or not 100 <= status <= 599:
+                          return False, diagnostic
+                      diagnostic = f'HTTP {status}'
+                      payload = json.load(response, parse_constant=reject_constant)
+                      if not isinstance(payload, dict):
+                          return False, diagnostic
+                      if 'error' in payload:
+                          error = payload['error']
+                          if isinstance(error, dict):
+                              for key in ('code', 'error_subcode'):
+                                  value = error.get(key)
+                                  if type(value) is int:
+                                      diagnostic += f' error.{key}={value}'
+                          return False, diagnostic
+                      return status == 200 and verify(channel, payload), diagnostic
               except Exception:
-                  print(f'{channel}: request or response error')
+                  return False, diagnostic
+
+          failed = False
+          for channel, host, path in [
+              ('INSTAGRAM', 'graph.facebook.com', '/v27.0/me/assigned_instagram_accounts?fields=id,username'),
+              ('THREADS', 'graph.threads.net', '/v1.0/me?fields=username'),
+          ]:
+              ok, detail = check(channel, host, path)
+              result = 'verified (read only)' if ok else 'unverified'
+              print(f'{channel}: {result} {detail}'.rstrip())
+              if not ok:
                   failed = True
-              finally:
-                  conn.close()
-          raise SystemExit(1 if failed or not checked else 0)
+          raise SystemExit(1 if failed else 0)
           PY
