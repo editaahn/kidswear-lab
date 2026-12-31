@@ -1,0 +1,46 @@
+name: Verify Kkomafit social accounts
+on: workflow_dispatch
+permissions: {}
+jobs:
+  verify:
+    if: github.repository == 'editaahn/kidswear-lab' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Check account names without publishing
+        env:
+          INSTAGRAM_ACCESS_TOKEN: ${{ secrets.INSTAGRAM_ACCESS_TOKEN }}
+          THREADS_ACCESS_TOKEN: ${{ secrets.THREADS_ACCESS_TOKEN }}
+        run: |
+          python3 - <<'PY'
+          import http.client, json, os
+          checked = 0
+          failed = False
+          for channel, host, path in [
+              ('INSTAGRAM', 'graph.instagram.com', '/me?fields=username'),
+              ('THREADS', 'graph.threads.net', '/v1.0/me?fields=username'),
+          ]:
+              token = os.environ.get(channel + '_ACCESS_TOKEN', '').strip()
+              if not token:
+                  print(f'{channel}: skipped (token not configured)')
+                  continue
+              checked += 1
+              conn = http.client.HTTPSConnection(host, timeout=15)
+              try:
+                  conn.request('GET', path, headers={'Authorization': 'Bearer ' + token})
+                  response = conn.getresponse()
+                  if response.status != 200:
+                      print(f'{channel}: HTTP {response.status}')
+                      failed = True
+                  elif json.load(response).get('username', '').lower() != 'kkoma.fit':
+                      print(f'{channel}: unexpected or missing account')
+                      failed = True
+                  else:
+                      print(f'{channel}: @kkoma.fit verified (read only)')
+              except Exception:
+                  print(f'{channel}: request or response error')
+                  failed = True
+              finally:
+                  conn.close()
+          raise SystemExit(1 if failed or not checked else 0)
+          PY
