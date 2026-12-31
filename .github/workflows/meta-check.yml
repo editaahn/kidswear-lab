@@ -1,5 +1,11 @@
 name: Verify Kkomafit social accounts
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+    inputs:
+      inspect_permissions:
+        description: "Also check publishing scopes (GET only, no posts)"
+        type: boolean
+        default: false
 permissions: {}
 jobs:
   verify:
@@ -9,6 +15,7 @@ jobs:
     steps:
       - name: Check account names without publishing
         env:
+          INSPECT_PERMISSIONS: ${{ inputs.inspect_permissions }}
           INSTAGRAM_ACCESS_TOKEN: ${{ secrets.INSTAGRAM_ACCESS_TOKEN }}
           THREADS_ACCESS_TOKEN: ${{ secrets.THREADS_ACCESS_TOKEN }}
         run: |
@@ -41,10 +48,25 @@ jobs:
                       matched = True
               return matched
 
+          def granted(scope, payload):
+              paging = payload.get('paging', {})
+              rows = payload.get('data')
+              if not isinstance(paging, dict) or 'next' in paging or not isinstance(rows, list):
+                  return False
+              permissions = {}
+              for row in rows:
+                  name, status = row['permission'], row['status']
+                  if not isinstance(name, str) or not name.strip() or name in permissions:
+                      return False
+                  if status not in ('granted', 'declined', 'expired'):
+                      return False
+                  permissions[name] = status
+              return permissions.get(scope) == 'granted'
+
           def reject_constant(_):
               raise ValueError
 
-          def check(channel, host, path):
+          def check(channel, host, path, scope=None):
               token = os.environ.get(channel + '_ACCESS_TOKEN', '').strip()
               if not token:
                   return False, 'missing token'
@@ -68,19 +90,32 @@ jobs:
                                   if type(value) is int:
                                       diagnostic += f' error.{key}={value}'
                           return False, diagnostic
-                      return status == 200 and verify(channel, payload), diagnostic
+                      if status != 200:
+                          return False, diagnostic
+                      if scope:
+                          return granted(scope, payload), diagnostic
+                      return verify(channel, payload), diagnostic
               except Exception:
                   return False, diagnostic
 
           failed = False
-          for channel, host, path in [
-              ('INSTAGRAM', 'graph.facebook.com', '/v27.0/me/assigned_instagram_accounts?fields=id,username'),
-              ('THREADS', 'graph.threads.net', '/v1.0/me?fields=username'),
+          for channel, host, path, permissions_path, scope in [
+              ('INSTAGRAM', 'graph.facebook.com', '/v27.0/me/assigned_instagram_accounts?fields=id,username',
+               '/v27.0/me/permissions', 'instagram_content_publish'),
+              ('THREADS', 'graph.threads.net', '/v1.0/me?fields=username',
+               '/v1.0/me/permissions', 'threads_content_publish'),
           ]:
               ok, detail = check(channel, host, path)
               result = 'verified (read only)' if ok else 'unverified'
               print(f'{channel}: {result} {detail}'.rstrip())
               if not ok:
                   failed = True
+                  continue
+              if os.environ.get('INSPECT_PERMISSIONS') == 'true':
+                  ok, detail = check(channel, host, permissions_path, scope)
+                  result = 'granted' if ok else 'unverified'
+                  print(f'{channel} publishing scope: {result} {detail}'.rstrip())
+                  if not ok:
+                      failed = True
           raise SystemExit(1 if failed else 0)
           PY
