@@ -2,14 +2,17 @@
 
 main 반영 후 GitHub Actions에서 Verify Kkomafit social accounts를 수동 실행한다.
 기본값은 계정만 확인한다. inspect_permissions를 선택하면 계정 확인에 성공한 채널에
-한해 같은 호스트로 Bearer 인증 GET 요청을 한 번 더 보낸다. 게시물은 생성하지 않는다.
+한해 채널별 Bearer 인증 GET 요청을 한 번 더 보낸다. 게시물은 생성하지 않는다.
 
 | 채널 | 확인할 권한 | 계정 식별 |
 |---|---|---|
 | Instagram | instagram_content_publish | 할당 목록에서 kkoma.fit과 일치하는 Instagram 계정의 id |
 | Threads | threads_content_publish | 게시 구현 시 본인 조회에 id 필드를 추가해 username과 함께 확인 |
 
-두 채널의 me/permissions 지원 여부는 현재 토큰으로 검증 전이다.
+Instagram은 me/permissions를 조회한다. Threads는 [Meta 공식 진단](https://developers.facebook.com/documentation/threads/troubleshooting/debug-access-token)을 사용한다.
+Threads 테스터 토큰으로 자기 자신을 조회하며 HTTPS 쿼리 input_token에도 토큰이 포함된다.
+요청 주소나 HTTP 디버그 로그를 남기지 않는다. 테스터가 아니면 별도 앱 인증이 필요할 수 있다.
+is_valid가 true이고 scopes에 게시 권한이 명시되어야 통과한다.
 granted는 응답에 해당 권한이 명시됐다는 뜻이다. 자산별 게시 허용이나 할당량까지 보장하지 않는다.
 unverified이면 계정 일치, 권한 조회 지원 여부, 실제 부여 상태를 순서대로 확인한다.
 다음 페이지가 있으면 중단한다. 로그에 토큰, 응답 원문, 계정 ID를 남기지 않는다.

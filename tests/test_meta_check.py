@@ -14,7 +14,7 @@ SCRIPT = textwrap.dedent(SOURCE.split("<<'PY'\n", 1)[1].split('\n          PY', 
 ACCOUNT = {'username': 'kkoma.fit', 'id': '12345'}
 IG = {'data': [ACCOUNT]}
 GRANT = {'permission': 'instagram_content_publish', 'status': 'granted'}
-THREADS = {'data': [dict(GRANT, permission='threads_content_publish')]}
+THREADS = {'data': {'is_valid': True, 'scopes': ['threads_basic', 'threads_content_publish']}}
 ENV = {'INSTAGRAM_ACCESS_TOKEN': 'fake-i', 'THREADS_ACCESS_TOKEN': 'fake-t'}
 
 
@@ -37,11 +37,15 @@ class WorkflowTest(unittest.TestCase):
         self.assertEqual(connection.request.call_count, len(replies))
         for host, request in zip(connect.call_args_list, connection.request.call_args_list):
             domain = host.args[0]
-            self.assertIn(domain, ('graph.facebook.com', 'graph.threads.net'))
+            self.assertIn(domain, ('graph.facebook.com', 'graph.threads.net', 'graph.threads.com'))
             key = 'fake-i' if domain == 'graph.facebook.com' else 'fake-t'
             self.assertEqual(request.args[0], 'GET')
             self.assertEqual(request.kwargs['headers'], {'Authorization': 'Bearer ' + key})
-            self.assertNotIn(key, request.args[1])
+            if domain == 'graph.threads.com':
+                self.assertTrue(enabled)
+                self.assertEqual(request.args[1], '/v1.0/debug_token?input_token=fake-t')
+            else:
+                self.assertNotIn(key, request.args[1])
         for private in ('fake-', '12345', 'private', 'https:', 'kkoma.fit'):
             self.assertNotIn(private, output.getvalue())
         return output.getvalue()
@@ -76,3 +80,13 @@ class WorkflowTest(unittest.TestCase):
 
     def test_missing_token(self):
         self.simulate([(200, ACCOUNT), (200, THREADS)], 1, env={'THREADS_ACCESS_TOKEN': 'fake-t'})
+
+    def test_threads_invalid_or_missing_grant(self):
+        for data in [None, [], {}, {'is_valid': True, 'scopes': ['threads_basic']},
+                     {'is_valid': True, 'scopes': 'threads_content_publish'},
+                     {'is_valid': True, 'scopes': [None, 'threads_content_publish']},
+                     dict(THREADS['data'], is_valid=False), dict(THREADS['data'], is_valid=1)]:
+            with self.subTest(data=data):
+                log = self.simulate([(200, IG), (200, {'data': [GRANT]}),
+                                     (200, ACCOUNT), (200, {'data': data})], 1)
+                self.assertIn('THREADS publishing scope: unverified', log)

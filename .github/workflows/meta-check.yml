@@ -21,6 +21,7 @@ jobs:
         run: |
           python3 - <<'PY'
           from contextlib import closing
+          from urllib.parse import urlencode
           import http.client, json, os
 
           def username(account):
@@ -63,6 +64,17 @@ jobs:
                   permissions[name] = status
               return permissions.get(scope) == 'granted'
 
+          def threads_grant(payload, scope):
+              data = payload.get('data')
+              if not isinstance(data, dict) or data.get('is_valid') is not True:
+                  return False
+              scopes = data.get('scopes')
+              if not isinstance(scopes, list) or not all(
+                  isinstance(item, str) and item.strip() for item in scopes
+              ):
+                  return False
+              return scope in scopes
+
           def reject_constant(_):
               raise ValueError
 
@@ -72,6 +84,10 @@ jobs:
                   return False, 'missing token'
               diagnostic = ''
               try:
+                  if channel == 'THREADS' and scope:
+                      # Only Meta's fixed debugger receives the inspection parameter.
+                      host = 'graph.threads.com'
+                      path += '?' + urlencode({'input_token': token})
                   with closing(http.client.HTTPSConnection(host, timeout=15)) as conn:
                       conn.request('GET', path, headers={'Authorization': 'Bearer ' + token})
                       response = conn.getresponse()
@@ -92,6 +108,8 @@ jobs:
                           return False, diagnostic
                       if status != 200:
                           return False, diagnostic
+                      if channel == 'THREADS' and scope:
+                          return threads_grant(payload, scope), diagnostic
                       if scope:
                           return granted(scope, payload), diagnostic
                       return verify(channel, payload), diagnostic
@@ -103,7 +121,7 @@ jobs:
               ('INSTAGRAM', 'graph.facebook.com', '/v27.0/me/assigned_instagram_accounts?fields=id,username',
                '/v27.0/me/permissions', 'instagram_content_publish'),
               ('THREADS', 'graph.threads.net', '/v1.0/me?fields=username',
-               '/v1.0/me/permissions', 'threads_content_publish'),
+               '/v1.0/debug_token', 'threads_content_publish'),
           ]:
               ok, detail = check(channel, host, path)
               result = 'verified (read only)' if ok else 'unverified'
