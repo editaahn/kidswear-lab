@@ -1,0 +1,33 @@
+name: Kkomafit launch
+on:
+  workflow_dispatch:
+    inputs:
+      channel:
+        type: choice
+        options: [instagram, threads]
+        required: true
+      mode:
+        type: choice
+        options: [check, publish]
+        default: check
+        required: true
+permissions:
+  contents: read
+concurrency:
+  group: launch-${{ inputs.channel }}
+  cancel-in-progress: false
+jobs:
+  launch:
+    if: github.repository == 'editaahn/kidswear-lab' && github.ref == 'refs/heads/main' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Launch
+        env:
+          CHANNEL: ${{ inputs.channel }}
+          MODE: ${{ inputs.mode }}
+          META_TOKEN: ${{ secrets[inputs.channel == 'instagram' && 'INSTAGRAM_ACCESS_TOKEN' || 'THREADS_ACCESS_TOKEN'] }}
+        run: python3 -I -u marketing/launch/publish.py
