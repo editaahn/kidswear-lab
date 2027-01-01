@@ -10,6 +10,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Heart,
+  Search,
   ChevronDown,
   ArrowUpRight,
   CalendarDays,
@@ -383,6 +384,7 @@ export default function Calendar({
                   show(true);
                 }}
               >
+                <Search size={16} aria-hidden="true" />
                 브랜드{filter.length ? " " + filter.length : ""}
                 <ChevronDown size={16} />
               </button>
