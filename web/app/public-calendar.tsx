@@ -35,6 +35,24 @@ export default async function PublicCalendar({
         demo={demo}
       />
       <footer className="wrap">
+        <nav aria-label="꼬마핏 소셜 미디어" className="flex w-full justify-center gap-6">
+          <a
+            className="feedback-link"
+            href="https://www.instagram.com/kkoma.fit/"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Instagram<span className="sr-only"> (새 탭)</span>
+          </a>
+          <a
+            className="feedback-link"
+            href="https://www.threads.com/@kkoma.fit"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Threads<span className="sr-only"> (새 탭)</span>
+          </a>
+        </nav>
         <Feedback demo={demo} />
         <span aria-hidden="true" className="mx-3 self-center">
           ·

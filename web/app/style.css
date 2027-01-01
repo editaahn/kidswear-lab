@@ -484,6 +484,7 @@ article:target {outline:3px solid var(--grape);scroll-margin:60px}
 
 footer.wrap {
   display: flex;
+  flex-wrap: wrap;
   justify-content: center;
   margin-top: 36px;
   border-top: 1px solid #eee7e1;
