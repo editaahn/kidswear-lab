@@ -50,7 +50,7 @@ begin
       where f.published > greatest(d.created,d.sent,slot.cutoff-interval '24 hours')
       and f.published <= slot.cutoff
       and (c."end" is null or c."end" >= localtime_kst::date)
-      and (d.preferences->>'scope'='all' or (d.preferences->'brands') ? c.brand)
+      and (d.preferences->>'scope'='all' or (d.preferences->'brands') ?| string_to_array(c.brand,', '))
     ) items
     where items.n>0 and slot.cutoff is not null
     and (d.slot_day is distinct from localtime_kst::date or

@@ -1,3 +1,4 @@
+import { participants } from "../lib/domain";
 import Feedback from "./Feedback";
 import { catalog } from "../lib/catalog";
 import { demo } from "../lib/store";
@@ -25,7 +26,7 @@ export default async function PublicCalendar({
               ? "live"
               : undefined
         }
-        events={brand ? events.filter((x) => x.brand === brand) : events}
+        events={brand ? events.filter((x) => participants(x.brand).includes(brand)) : events}
         brand={brand}
         eventId={eventId}
         initialWeek={initialWeek}

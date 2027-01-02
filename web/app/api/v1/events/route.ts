@@ -1,5 +1,5 @@
 import { deals } from "../../../../lib/store";
-import { weekly, day, monday, validDate } from "../../../../lib/domain";
+import { participants, weekly, day, monday, validDate } from "../../../../lib/domain";
 export const dynamic = "force-dynamic";
 export async function GET(req: Request) {
   const q = new URL(req.url).searchParams;
@@ -9,7 +9,7 @@ export async function GET(req: Request) {
   const brands = q.getAll("brand");
   return Response.json(
     weekly(await deals(), monday(date), day()).filter(
-      (x) => !brands.length || brands.includes(x.brand),
+      (x) => !brands.length || participants(x.brand).some(b => brands.includes(b)),
     ),
     { headers: { "Cache-Control": "no-store" } },
   );

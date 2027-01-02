@@ -96,6 +96,75 @@ class Page(HTMLParser):
             self.href = None
 
 
+GOODWEAR = "https://display.goodwearmall.com/special/list?category=KIDS"
+GOODWEAR_HOME = "https://display.goodwearmall.com/category/main/SSMA03"
+MIXED = "[성인·키즈] "
+ADULT_LABELS = {"topten10", "polham", "projectm", "ziozia", "andz", "olzen", "edition"}
+
+
+def audience_title(title, mixed=False):
+    """Only infer a mixed audience from campaign evidence, never the mall name."""
+    adults = re.search(r"성인|어른|어덜트|\b(?:adults?|men|women)\b", title, re.I)
+    kids = re.search(r"아동|키즈|주니어|어린이|kids", title, re.I)
+    if not title.startswith(MIXED) and (mixed or (adults and kids and "제외" not in title)):
+        return MIXED + title
+    return title
+
+
+class GoodwearPage(Page):
+    """Keep brand anchors local to their own marketspot, outside global navigation."""
+    def __init__(self):
+        super().__init__()
+        self.cards = []
+        self.depth = 0
+
+    def handle_starttag(self, tag, attrs):
+        if tag == "div":
+            if "marketspot" in (dict(attrs).get("class") or "").split():
+                self.depth = 1
+                self.first = len(self.links)
+            elif self.depth:
+                self.depth += 1
+        super().handle_starttag(tag, attrs)
+
+    def handle_endtag(self, tag):
+        super().handle_endtag(tag)
+        if tag == "div" and self.depth:
+            self.depth -= 1
+            if not self.depth:
+                self.cards.append(self.links[self.first:])
+
+
+def goodwear_candidates(page, brands):
+    page.stats = defaultdict(int)
+    seen = set()
+    for card in page.cards:
+        labels, titles = set(), defaultdict(list)
+        for href, label in card:
+            url = urljoin(GOODWEAR, href)
+            if url.startswith("https://www.goodwearmall.com/brand/"):
+                labels.add(compact(unquote(urlsplit(url).path.split("/")[-1])))
+            elif re.fullmatch(r"https://display[.]goodwearmall[.]com/special/[0-9]+/view", url):
+                titles[url].append(clean(label))
+        if len(titles) != 1:
+            continue
+        url, parts = next(iter(titles.items()))
+        page.stats["internal"] += 1
+        participants = [(b, g) for b, g in brands if ALIASES.get(b) in labels]
+        if not participants or url in seen:
+            continue
+        page.stats["scope"] += 1
+        title = max(parts, key=len)
+        if not promotion(title, urlsplit(url).path):
+            continue
+        seen.add(url)
+        page.stats["offers"] += 1
+        title = audience_title(title, bool(labels & ADULT_LABELS))
+        yield dict(brand=", ".join(b for b, _ in participants), grade=participants[0][1],
+                   title=title[:150], url=url, start="", end="",
+                   memo="굿웨어몰 · 참여 브랜드별 할인 적용 상품과 기간 확인 필요")
+
+
 class NoRedirect(HTTPRedirectHandler):
     def redirect_request(self, *args):
         return None
@@ -147,6 +216,9 @@ def campaign_detail(path):
 
 
 def candidates(source, brands, page):
+    if source == GOODWEAR:
+        yield from goodwear_candidates(page, brands)
+        return
     origin = urlsplit(source)
     host = origin.netloc
     stats = page.stats = defaultdict(int)
@@ -221,10 +293,14 @@ def candidates(source, brands, page):
                 start, end = period(title)
             except ValueError:
                 memo += " · 날짜 형식 확인 필요"
+        # One shared detail URL with explicitly named participants is one campaign.
+        matches = defaultdict(list)
         for brand, grade in brands:
-            if len(brands)>1 and not any(compact(n) in compact(title) for n in (brand, ALIASES.get(brand,brand))):
-                continue
-            yield dict(brand=brand, grade=grade, title=title[:150], url=url, start=start, end=end, memo=memo)
+            if len(brands) == 1 or any(compact(n) in compact(title) for n in (brand, ALIASES.get(brand, brand))):
+                matches[grade].append(brand)
+        for grade, names in matches.items():
+            yield dict(brand=", ".join(names), grade=grade, title=audience_title(title)[:150],
+                       url=url, start=start, end=end, memo=memo)
 
 
 def period(text):
@@ -287,7 +363,7 @@ def collect_host(group):
         except Exception as error:
             status = reason(error)
         for brand, _ in brands:
-            count = sum(item["brand"] == brand for item in items)
+            count = sum(brand in item["brand"].split(", ") for item in items)
             reports.append((brand + suffix, "후보 발견" if count else status, count))
         return items, reports
 
@@ -310,7 +386,7 @@ def collect_host(group):
         if stopped or not rules.can_fetch(BOT,url):
             raise PermissionError()
         time.sleep(delay)
-        page = Page()
+        page = GoodwearPage() if url == GOODWEAR else Page()
         try:
             page.feed(download(url))
         except HTTPError as error:
@@ -331,6 +407,9 @@ def collect_host(group):
         except Exception as error:
             reports.extend((b,reason(error),0) for b,_ in brands)
             continue
+        if source == GOODWEAR_HOME:
+            # The dedicated list is authoritative when both surfaces link one campaign.
+            batch = [x for x in batch if not any(y["url"] == x["url"] for y in items)]
         for item in batch:
             if item["grade"] == "A" and remaining:
                 remaining -= 1
@@ -346,8 +425,8 @@ def collect_host(group):
                     item["memo"] = "상세 "+reason(error)+" · 직접 확인 필요 · "+item["memo"]
             items.append(item)
         for b,_ in brands:
-            count = sum(x["brand"]==b for x in batch)
-            reports.append((b,"후보 발견" if count else no_match(page),count))
+            count = sum(b in x["brand"].split(", ") for x in batch)
+            reports.append((b + (" · 키즈 기획전" if source == GOODWEAR else ""),"후보 발견" if count else no_match(page),count))
     return items,reports
 
 
@@ -366,7 +445,10 @@ def sources():
     for x in catalog():
         if x["grade"] in ("A","B"):
             for url in dict.fromkeys([x.get("officialUrl", x["url"]), x["url"]]):
-                groups["https://"+urlsplit(url).netloc][url].append((x["brand"],x["grade"]))
+                group = groups["https://"+urlsplit(url).netloc]
+                if url == GOODWEAR_HOME:
+                    group[GOODWEAR].append((x["brand"], x["grade"]))
+                group[url].append((x["brand"],x["grade"]))
     return groups
 
 

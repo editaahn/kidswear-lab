@@ -2,7 +2,7 @@ import { cache } from "react";
 import { createClient } from "@supabase/supabase-js";
 import names from "./brands.json";
 import { deals, demo } from "./store";
-import { day } from "./domain";
+import { day, participants } from "./domain";
 
 async function reviewedNames(): Promise<string[]> {
   if (demo || !process.env.SUPABASE_URL || !process.env.SUPABASE_ANON_KEY)
@@ -24,7 +24,7 @@ export const catalog = cache(async () => {
     new Set([
       ...(demo ? [] : names),
       ...reviewed,
-      ...events.map((x) => x.brand),
+      ...events.flatMap((x) => participants(x.brand)),
     ]),
   );
   return { today, events, registered };

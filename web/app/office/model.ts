@@ -1,4 +1,4 @@
-import { approved, day } from "../../lib/domain";
+import { approved, day, participants, mixedPrefix } from "../../lib/domain";
 export type Row = Record<string, string> & { brand: string; url: string };
 export type Catalog = { brands: Row[]; events: Row[] };
 export type Edit = {
@@ -76,13 +76,19 @@ export function update(db: Catalog, edit: Edit, form: FormData) {
     }
     Object.assign(row, v, { checked: v.state === "미확인" ? "" : day() });
   } else {
-    if (v.brand === "나이키") v.brand = "나이키키즈";
+    const selected = form.getAll("brand").map(b => b === "나이키" ? "나이키키즈" : String(b).trim());
+    v.brand = Array.from(new Set(selected)).join(", ");
+    if (form.has("audience")) {
+      v.title = v.title.replace(/^\[성인·키즈\]\s*/, "");
+      if (v.title && v.audience === "mixed") v.title = mixedPrefix + v.title;
+      delete v.audience;
+    }
     v.url = safe(v.url);
     if (!v.brand || !v.url || !v.title)
       throw Error("브랜드, 행사명과 유효한 주소를 입력하세요.");
     if (v.start && !v.end && v.kind === "기간 한정") v.kind = "종료일 미정";
     if (v.end && v.start > v.end) throw Error("종료일을 확인하세요.");
-    if (db.brands.some(b => b.brand === v.brand && b.requestKey && b.state !== "확인 완료"))
+    if (db.brands.some(b => selected.includes(b.brand) && b.requestKey && b.state !== "확인 완료"))
       throw Error("브랜드 검수를 먼저 완료하세요.");
     if (v.state === "승인") {
       v.publicId = edit.item.publicId || crypto.randomUUID();
@@ -94,7 +100,7 @@ export function update(db: Catalog, edit: Edit, form: FormData) {
         (e, k) =>
           i !== k &&
           safe(e.url) === v.url &&
-          e.brand === v.brand &&
+          participants(e.brand).some(b => selected.includes(b)) &&
           e.start === v.start,
       )
     )
@@ -117,16 +123,16 @@ export function merge(db: Catalog, feed: Feed) {
     if (
       !safe(x.url) ||
       (x.end && x.end < day()) ||
-      !db.brands.some(
-        (b) => b.brand === x.brand && b.grade === x.grade && b.grade !== "C",
-      )
+      !participants(x.brand).every(name => db.brands.some(
+        (b) => b.brand === name && b.grade === x.grade && b.grade !== "C",
+      ))
     )
       continue;
     if (
       events.some(
         (y) =>
           y.id === x.id ||
-          (y.brand === x.brand &&
+          (participants(y.brand).some(b => participants(x.brand).includes(b)) &&
             safe(y.url) === safe(x.url) &&
             (!x.start || !y.start || x.start === y.start)),
       )

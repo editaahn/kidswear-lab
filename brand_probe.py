@@ -199,7 +199,7 @@ def run(start, batch):
                         "배너 확인 필요" if errors or not count else "후보 없음 · 할인 근거 없음")
                     batch["reports"].append((label, status, len(offers)))
                     for url, title in offers.items():
-                        items.append(dict(brand=row["brand"], grade="B", title=title, url=url,
+                        items.append(dict(brand=row["brand"], grade="B", title=collect.audience_title(title)[:150], url=url,
                                           start="", end="", memo="배너·기획전 분석 · 할인 문구와 기간 원본 확인 필요"))
                 except Exception as exc:
                     batch["reports"].append((label, "배너 분석 보류 · " + type(exc).__name__, 0))

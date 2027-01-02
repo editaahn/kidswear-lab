@@ -68,3 +68,9 @@ test("같은 날 구독별 중복 발송 방지", async () => {
   assert.equal(claimDay(db,"a","2026-12-26"),true);
   db.close();
 });
+
+test("공동 행사 참여 브랜드 중 하나만 구독해도 일치", () => {
+  assert.equal(matches(prefs,"가상, 테스트",false),true);
+  assert.equal(matches(prefs,"가상, 테스트키즈",false),false);
+  assert.equal(matches({...prefs,brands:["가상","테스트"]},"가상, 테스트",false),true);
+});

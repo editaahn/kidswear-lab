@@ -77,3 +77,27 @@ test("undated sales sort behind upcoming deals and preserve optional starts", ()
   assert.throws(() => publish([{...open, kind:"기간 한정"}]));
   assert.throws(() => publish([{...sale, end:row.end}]));
 });
+
+test("공동 기획전은 두 브랜드에서 조회되고 한 번만 집계된다", async () => {
+  const {brandDeals, weekSummary, cardBrands} = await import("../lib/domain.ts");
+  const shops = ["가상", "둘"].map(brand => ({brand,url:row.url}));
+  const joint = {...row,brand:"가상, 둘"};
+  const events = approved([joint],shops,row.start);
+  for (const b of shops) assert.equal(brandDeals(events,b.brand,row.start).length,1);
+  assert.equal(brandDeals(events,"가",row.start).length,0);
+  assert.equal(weekSummary(events,row.start).counts,"2개 브랜드 · 행사 1건");
+  assert.equal(cardBrands({...joint,url:"https://display.goodwearmall.com/special/1/view"}),"굿웨어몰 > 가상, 둘");
+  assert.throws(() => approved([joint],[shops[0]],row.start),/등록/);
+  assert.throws(() => approved([joint],[shops[0],{brand:"둘",url:"https://other.example.org/"}],row.start),/미등록/);
+  assert.throws(() => approved([joint,{...joint,id:crypto.randomUUID(),brand:"둘, 가상"}],shops,row.start),/중복/);
+});
+
+test("공동 행사 카드는 두 브랜드와 전체 참여 수를 표시한다", async () => {
+  const { cardBrands } = await import("../lib/domain.ts");
+  const deal = {...row, url:"https://display.goodwearmall.com/special/1/view",
+    brand:"탑텐키즈, 폴햄키즈, 셋, 넷, 다섯, 여섯, 일곱"};
+  assert.equal(cardBrands(deal), "굿웨어몰 > 탑텐키즈, 폴햄키즈 등 7개");
+  assert.equal(cardBrands({...deal, url:"https://www.elandmall.co.kr/p", brand:"가, 나, 다"}), "이랜드몰 > 가, 나 등 3개");
+  assert.equal(cardBrands({...deal, brand:"탑텐키즈"}), "굿웨어몰 > 탑텐키즈");
+  assert.equal(cardBrands(row), row.brand);
+});

@@ -17,7 +17,7 @@ import {
   X,
 } from "lucide-react";
 import {
-  brandDeals,
+  brandDeals, participants, cardBrands,
   sharePath,
   day,
   md,
@@ -104,13 +104,12 @@ export default function Calendar({
     ? brandDeals(events, brand, today)
     : weekly(events, week, today);
   const brands = Array.from(
-    new Set([...registered, ...events.map((x) => x.brand), ...likes]),
+    new Set([...registered, ...events.flatMap((x) => participants(x.brand)), ...likes]),
   ).sort((a, b) => a.localeCompare(b, "ko"));
   const visible = all.filter(
     (x) =>
       (!hideSale || x.kind !== "상설 할인") &&
-      (!liked || likes.includes(x.brand)) &&
-      (!filter.length || filter.includes(x.brand)),
+      participants(x.brand).some(b => (!liked || likes.includes(b)) && (!filter.length || filter.includes(b))),
   );
   const active = (x: Deal, d: string) => x.start <= d && (!x.end || x.end >= d);
   const items = visible.filter((x) => !date || active(x, date));
@@ -139,7 +138,7 @@ export default function Calendar({
       >
         <span className="sr-only">판매처 행사 새 탭에서 열기 · </span>
         <b className="brand">
-          {x.brand}
+          {cardBrands(x)}
           <ArrowUpRight size={20} aria-hidden="true" />
         </b>
         <h3>{x.title}</h3>
@@ -168,7 +167,18 @@ export default function Calendar({
           }
           className="card-share"
         />
-        <button
+        {participants(x.brand).length > 1 ? (
+          <details className="group-favorites">
+            <summary aria-label="참여 브랜드별 관심 설정">
+              <Heart size={21} fill={participants(x.brand).some(b => likes.includes(b)) ? "#f5836a" : "none"} />
+            </summary>
+            {participants(x.brand).map(b => (
+              <button key={b} aria-pressed={likes.includes(b)} onClick={() => favorite(b)}>
+                <Heart size={16} fill={likes.includes(b) ? "#f5836a" : "none"} /> {b}
+              </button>
+            ))}
+          </details>
+        ) : <button
           aria-label={x.brand + " 관심 설정"}
           aria-pressed={likes.includes(x.brand)}
           onClick={() => favorite(x.brand)}
@@ -177,7 +187,7 @@ export default function Calendar({
             size={21}
             fill={likes.includes(x.brand) ? "#f5836a" : "none"}
           />
-        </button>
+        </button>}
       </div>
     </article>
   );

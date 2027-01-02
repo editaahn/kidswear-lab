@@ -1,3 +1,4 @@
+import { participants, mixedPrefix } from "../../lib/domain";
 import { useEffect, useRef, useState } from "react";
 import { type Edit, type Catalog, checks, states, safe, update } from "./model";
 export default function Editor({
@@ -72,25 +73,28 @@ export default function Editor({
         )}
         {edit.mode === "행사" ? (
           <>
+            <fieldset>
+              <legend>참여 브랜드·판매처 (복수 선택)</legend>
+              <div className="participants">
+                {Array.from(new Set([...participants(x.brand || ""), ...db.brands.map(b => b.brand)])).filter(Boolean).map(name => (
+                  <label key={name}>
+                    <input type="checkbox" name="brand" value={name}
+                      defaultChecked={participants(x.brand || "").includes(name)} />
+                    {name}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
             <label>
-              브랜드 또는 판매처
-              <input
-                required
-                name="brand"
-                list="sources"
-                defaultValue={x.brand}
-              />
+              행사 대상
+              <select name="audience" defaultValue={x.title?.startsWith(mixedPrefix) ? "mixed" : "kids"}>
+                <option value="kids">키즈</option>
+                <option value="mixed">성인·키즈</option>
+              </select>
             </label>
-            <datalist id="sources">
-              {db.brands.map((b) => (
-                <option key={b.brand} value={b.brand}>
-                  {b.type || "브랜드"}
-                </option>
-              ))}
-            </datalist>
             <label>
               행사명
-              <input name="title" required defaultValue={x.title} />
+              <input name="title" required defaultValue={x.title?.replace(/^\[성인·키즈\]\s*/, "")} />
             </label>
             <label>
               공식 행사 URL

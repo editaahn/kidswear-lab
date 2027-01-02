@@ -132,3 +132,6 @@ body:has(.office) .wrap {
     width: 100%;
   }
 }
+.office .participants { max-height: 12rem; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); }
+.office .participants label { display: flex; align-items: center; gap: 8px; margin: 0; padding: 8px 2px; cursor: pointer; }
+.office .participants input { width: 18px; height: 18px; padding: 0; flex-shrink: 0; }

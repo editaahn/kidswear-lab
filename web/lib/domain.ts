@@ -1,3 +1,27 @@
+// Keep one calendar row and publication ID per campaign. The existing brand
+// text column uses comma-space only between independently registered names.
+export const participants = (brand: string) => brand.split(", ");
+export const mixedPrefix = "[성인·키즈] ";
+const mallNames = new Map([
+  ["goodwearmall.com", "굿웨어몰"],
+  ["digital-akplaza.com", "AK플라자"],
+  ["elandmall.co.kr", "이랜드몰"],
+  ["ssfshop.com", "SSF샵"],
+  ["looxloo.com", "룩스루"],
+  ["musinsa.com", "무신사"],
+  ["coupang.com", "쿠팡"],
+]);
+
+export function cardBrands(x: Deal) {
+  const names = participants(x.brand);
+  const host = URL.canParse(x.url) ? new URL(x.url).hostname.replace(/^www\./, "") : "";
+  const mall = Array.from(mallNames).find(([domain]) =>
+    host === domain || host.endsWith("." + domain)
+  )?.[1] ?? (names.length > 1 ? host : "");
+  const label = names.slice(0, 2).join(", ");
+  return (mall ? mall + " > " : "") + label + (names.length > 2 ? " 등 " + names.length + "개" : "");
+}
+
 export type Deal = {
   id: string;
   brand: string;
@@ -44,7 +68,8 @@ export function approved(
         (open ? end !== "" || (start !== "" && !validDate(start))
               : (x.kind != null && x.kind !== "기간 한정") || !validDate(start) || !validDate(end) || start > end || end < today))
       fail("행사 기간과 검수일을 확인하세요.");
-    const source = brands.find(b => b.brand === brand) ?? fail("브랜드·판매처 목록에 등록되지 않았습니다.");
+    const names = participants(brand);
+    if (new Set(names).size !== names.length) fail("중복된 참여 브랜드입니다.");
     function parse(value: string, field: string) {
       if (!URL.canParse(value)) return fail(field + " 주소 형식이 잘못됐습니다.");
       const u = new URL(value);
@@ -53,10 +78,13 @@ export function approved(
       return u;
     }
     const u = parse(url, "행사 링크");
-    const shops = [source.officialUrl || source.url, ...(source.sellers || "").split(/\s+/).filter(Boolean)];
-    if (!shops.some(shop => parse(shop, "판매처").host === u.host))
-      fail(u.host + " 미등록 · 브랜드 목록의 ‘판매처 관리’에서 공식몰 또는 추가 판매처로 등록하세요.");
-    const key = JSON.stringify([brand, u.href, start]);
+    for (const name of names) {
+      const source = brands.find(b => b.brand === name) ?? fail("브랜드·판매처 목록에 등록되지 않았습니다.");
+      const shops = [source.officialUrl || source.url, ...(source.sellers || "").split(/\s+/).filter(Boolean)];
+      if (!shops.some(shop => parse(shop, "판매처").host === u.host))
+        fail(name + " · " + u.host + " 미등록 · 브랜드 목록의 ‘판매처 관리’에서 공식몰 또는 추가 판매처로 등록하세요.");
+    }
+    const key = JSON.stringify([names.slice().sort(), u.href, start]);
     if (seen.has(key) || seen.has(id)) fail("같은 행사 또는 동일한 브랜드·주소·시작일이 중복됩니다.");
     seen.add(key);
     seen.add(id);
@@ -94,7 +122,7 @@ export const imagePath = (kind: ShareKind, value: string) =>
 
 export function brandDeals(events: Deal[], brand: string, today: string) {
   return events
-    .filter(x => x.brand === brand && (!x.end || x.end >= today))
+    .filter(x => participants(x.brand).includes(brand) && (!x.end || x.end >= today))
     .sort((a,b) =>
       Number(a.start > today) - Number(b.start > today) ||
       (a.start > today ? a.start.localeCompare(b.start) : 0) ||
@@ -103,7 +131,7 @@ export function brandDeals(events: Deal[], brand: string, today: string) {
 }
 
 export function weekSummary(items: Deal[], week: string) {
-  const unique = new Set(items.map(x => x.brand));
+  const unique = new Set(items.flatMap(x => participants(x.brand)));
   return {
     range: md(week) + " – " + md(shift(week, 6)),
     counts: unique.size + "개 브랜드 · 행사 " + items.length + "건",
@@ -131,12 +159,12 @@ export function weekHighlights(items: Deal[], today: string) {
   const seen = new Set<string>();
   for (const item of items) {
     if (item.start > today || (item.end && item.end < today)) continue;
-    const key = item.brand.normalize("NFKC").replace(/\s/g, "").toLowerCase();
-    if (seen.has(key)) continue;
+    const keys = participants(item.brand).map(b => b.normalize("NFKC").replace(/\s/g, "").toLowerCase());
+    if (keys.some(k => seen.has(k))) continue;
     const discount = discountLabel(item);
     if (!discount) continue;
     picks.push({ ...item, discount });
-    seen.add(key);
+    keys.forEach(k => seen.add(k));
     if (picks.length === 3) break;
   }
   return picks;

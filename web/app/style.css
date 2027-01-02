@@ -579,3 +579,8 @@ article[data-shared] { outline: 3px solid var(--grape); }
   .week-share .pill, .week-share .primary { padding: 7px; font-size: 13px; }
   .dates > div:first-child > div:first-child { gap: 2px; }
 }
+.group-favorites { position: relative; z-index: 1; }
+.group-favorites summary { display: flex; justify-content: flex-end; cursor: pointer; padding: 10px; }
+.group-favorites summary::-webkit-details-marker { display: none; }
+.group-favorites[open] button { display: flex; gap: 6px; align-items: center; padding: 8px; }
+.card-actions:has(.group-favorites[open]) { flex-wrap: wrap; }

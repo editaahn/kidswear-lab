@@ -26,7 +26,7 @@ export function matches(
   if (!p) return true;
   if (p.frequency && !["instant", "daily"].includes(p.frequency)) return false;
   return validPreferences({...p, closing:false, frequency:"daily", hour:p.hour ?? 10}) &&
-    (p.scope === "all" || p.brands.includes(brand));
+    (p.scope === "all" || brand.split(", ").some(b => p.brands.includes(b)));
 }
 
 export function due(p: Preferences | null, now = new Date()) {

@@ -14,10 +14,10 @@ begin
   assert kidsdeal.push_slot('2026-12-28 21:00',20) is null;
   assert kidsdeal.push_slot('2026-12-29 00:00',23) is null;
   insert into kidsdeal.push_devices(endpoint,auth,p256dh,preferences,created)
-  select i::text,'a','k',jsonb_build_object('hour',h,'scope','favorites','brands',jsonb_build_array('A')),slot-interval '2 days'
+  select i::text,'a','k',jsonb_build_object('hour',h,'scope','favorites','brands',jsonb_build_array('A','C')),slot-interval '2 days'
     from generate_series(1,51) i;
   insert into public.calendar_events(id,title,brand,"end")
-  values(gen_random_uuid(),'valid','A',null),(gen_random_uuid(),'other','B',null),
+  values(gen_random_uuid(),'valid','C, A',null),(gen_random_uuid(),'other','B',null),
     (gen_random_uuid(),'late','A',null),(gen_random_uuid(),'expired','A','2000-01-01');
   update kidsdeal.first_publication f set published=case when c.title='late' then slot+interval '1 second'
     else slot-interval '23 hours 59 minutes' end from public.calendar_events c where c.id=f.id;

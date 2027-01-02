@@ -80,18 +80,21 @@ begin
  end loop;
  select coalesce(max(position),0) into last_pos from kidsdeal.events;
  for row_data in select value from jsonb_array_elements(batch->'items') loop
-   if not exists(select 1 from kidsdeal.brands b where b.data->>'brand'=row_data->>'brand'
+   -- Validate every participant; a shared campaign still creates only one row.
+   if coalesce(row_data->>'brand','')='' or exists(
+      select 1 from unnest(string_to_array(row_data->>'brand',', ')) as member(name)
+      where not exists(select 1 from kidsdeal.brands b where b.data->>'brand'=member.name
       and b.data->>'grade' in ('A','B') and b.data->>'grade'=row_data->>'grade'
       and exists(select 1 from unnest(array[coalesce(b.data->>'officialUrl',b.data->>'url')] ||
          string_to_array(coalesce(b.data->>'sellers',''),E'\n')) shop
-         where split_part(shop,'/',3)=split_part(row_data->>'url','/',3)))
+         where split_part(shop,'/',3)=split_part(row_data->>'url','/',3))))
       or coalesce(row_data->>'url','') !~ '^https://[a-zA-Z0-9.-]+/' or length(row_data->>'url')>1500
       or coalesce(row_data->>'title','')='' or coalesce(row_data->>'id','')=''
       or (row_data->>'end'<>'' and row_data->>'end'<today::text) then
      skipped:=skipped+1; continue;
    end if;
    if exists(select 1 from kidsdeal.events where data->>'id'=row_data->>'id' or
-     (data->>'brand'=row_data->>'brand' and data->>'url'=row_data->>'url' and
+     (string_to_array(data->>'brand',', ') && string_to_array(row_data->>'brand',', ') and data->>'url'=row_data->>'url' and
       (coalesce(data->>'start','')='' or row_data->>'start'='' or data->>'start'=row_data->>'start'))) then continue; end if;
    added:=added+1;
    insert into kidsdeal.events(position,data) values(last_pos+added,jsonb_build_object(
