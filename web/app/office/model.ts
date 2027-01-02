@@ -123,8 +123,9 @@ export function merge(db: Catalog, feed: Feed) {
     if (
       !safe(x.url) ||
       (x.end && x.end < day()) ||
-      !participants(x.brand).every(name => db.brands.some(
-        (b) => b.brand === name && b.grade === x.grade && b.grade !== "C",
+      !participants(x.brand).every((name, index) => db.brands.some(
+        (b) => b.brand === name && ["A", "B"].includes(b.grade) &&
+          (b.grade === x.grade || (index > 0 && /^https:\/\/www\.(?:elandmall\.co\.kr\/p\/planshop\?exhibitionNo=\d+|ssfshop\.com\/special\/\d+\/view)$/.test(x.url))),
       ))
     )
       continue;

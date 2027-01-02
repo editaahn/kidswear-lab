@@ -348,6 +348,226 @@ def reason(error):
     return "조회 오류 · " + type(error).__name__
 
 
+ELAND = "https://www.elandmall.co.kr"
+ELAND_KIDS = ELAND + "/c/ctg?dispCategoryNo=2110554379"
+ELAND_BRANDS = {"네파키즈", "뉴발란스키즈", "베베쥬", "폴햄키즈", "아디다스키즈",
+                "아이스비스킷", "내셔널지오그래픽키즈", "블랙야크키즈"}
+
+
+class ElandPage(Page):
+    def __init__(self):
+        super().__init__()
+        self.sections = defaultdict(list)
+
+    def handle_starttag(self, tag, attrs):
+        super().handle_starttag(tag, attrs)
+        if tag == "a":
+            fields = dict(attrs)
+            self.exhibition = fields.get("data-exhibitionno") if fields.get("data-exhibitionsectionsn") else None
+
+    def handle_endtag(self, tag):
+        if tag == "a" and self.href and self.exhibition:
+            self.sections[self.exhibition].append(" ".join(self.label))
+        super().handle_endtag(tag)
+
+
+def eland_campaigns(read, brands):
+    # Only the planshop number identifies a campaign. Ignore individual product discounts.
+    listings, reports, items = defaultdict(list), [], []
+    for source, label in [(ELAND_KIDS, "유아동패션"), (ELAND + "/", "홈")]:
+        try:
+            page = read(source)
+        except Exception as exc:
+            reports.append(("이랜드몰 · " + label, reason(exc), 0))
+            continue
+        for href, text in page.links:
+            url = urlsplit(urljoin(source, href))
+            if (url.scheme, url.netloc, url.path) != ("https", "www.elandmall.co.kr", "/p/planshop"):
+                continue
+            ids = parse_qs(url.query).get("exhibitionNo", [])
+            if len(ids) == 1 and re.fullmatch("[0-9]{1,20}", ids[0]):
+                # Image alt and visible banner copy can repeat the same phrase.
+                label = " ".join(clean(text).split())
+                listings[ids[0]].append(re.sub(r"(?<!\S)(.{3,80}?) \1(?= |$)", r"\1", label))
+
+    remaining = 8
+    for number, labels in listings.items():
+        offers = [t for t in labels if promotion(t, "/p/planshop")]
+        if not offers:
+            continue
+        evidence = " ".join(labels)
+        if not any(compact(b) in compact(evidence) for b, _ in brands) and not re.search("키즈|아동|주니어", evidence):
+            continue
+        url = ELAND + "/p/planshop?exhibitionNo=" + number
+        memo = "이랜드몰 · 참여 브랜드별 할인 조건과 기간 확인 필요"
+        if remaining:
+            remaining -= 1
+            try:
+                detail = read(url)
+                evidence += " " + " ".join(detail.sections[number])
+            except Exception as exc:
+                memo += " · 상세 " + reason(exc)
+        else:
+            memo += " · 상세 미조회"
+        names = [(b,g) for b,g in brands if compact(b) in compact(evidence)]
+        if not names:
+            continue
+        items.append(dict(brand=", ".join(b for b,_ in names), grade=names[0][1],
+                          title=audience_title(offers[0])[:150], url=url, start="", end="", memo=memo))
+    if listings or not reports:
+        reports.append(("이랜드몰 · 기획전", "후보 발견" if items else "후보 없음 · 브랜드 및 할인 근거 부족", len(items)))
+    return items, reports
+
+
+ELAND_RUNS = ADMIN.parent / "work" / "eland"
+
+
+SSF = "https://www.ssfshop.com"
+SSF_LIST = SSF + "/special/list?promtFlterBrndId="
+SSF_RUNS = ADMIN.parent / "work" / "ssf"
+# Registered, reviewed A/B sellers, including brands added after the seed catalog.
+SSF_BRANDS = {
+    "내셔널지오그래픽키즈": ("A", "National Geographic Kids"),
+    "베네통키즈": ("A", "Benetton Kids"),
+    "래핑차일드": ("B", "Laughing Child"), "블랙야크키즈": ("B", "Blackyak Kids"),
+    "아디다스키즈": ("B", "Adidas Kids"), "베베드피노": ("B", "Bebedepino"),
+    "아이스비스킷": ("B", "Icebiscuit"), "휠라키즈": ("B", "Fila Kids"),
+    "블루독베이비": ("B", "Bluedog Baby"), "커버낫키즈": ("B", "Covernat Kids"),
+    "리키즈": ("B", "Lee Kids"), "캉골키즈": ("B", "Kangol Kids"),
+    "리틀뎁": ("B", "Little Dept"), "타티네쇼콜라": ("B", "Tartine et Chocolat"),
+    "푸마키즈": ("B", "Puma Kids"), "오르시떼": ("B", "Orcitè"),
+}
+
+
+class SsfPage(Page):
+    def __init__(self):
+        super().__init__()
+        self.fields = {}
+        self.labels = set()
+        self.capture = None
+
+    def handle_starttag(self, tag, attrs):
+        super().handle_starttag(tag, attrs)
+        a = dict(attrs)
+        if tag == "input" and a.get("id") in ("promtSn", "applcnBegDt", "applcnEndDt"):
+            self.fields[a["id"]] = a.get("value") or ""
+        if tag == "meta" and a.get("property") == "og:title":
+            self.fields["title"] = a.get("content") or ""
+        if "promtSn" in self.fields and (
+            re.fullmatch(r"#tab[0-9]+", a.get("href") or "") or
+            re.search(r"--mosa-(?:god-brand|tab[0-9]*-txt)\b", a.get("class") or "")
+        ):
+            self.capture = tag
+
+    def handle_data(self, text):
+        super().handle_data(text)
+        if self.capture and not self.skip:
+            self.labels.add(compact(text))
+
+    def handle_endtag(self, tag):
+        super().handle_endtag(tag)
+        if tag == self.capture:
+            self.capture = None
+
+
+def ssf_campaigns(read, brands):
+    listing = read(SSF_LIST)
+    aliases = {compact(alias): b for b, _ in brands for alias in (b, SSF_BRANDS[b][1])}
+    items, reports, seen = [], [], set()
+    for href, label in listing.links:
+        url = urlsplit(urljoin(SSF_LIST, href))
+        match = re.fullmatch(r"/special/([0-9]{1,16})/view", url.path)
+        if (url.scheme, url.netloc) != ("https", "www.ssfshop.com") or not match:
+            continue
+        number = match[1]
+        text = label.split(", SSF 몰")[0]
+        if not (re.search("kids|키즈|아동|주니어|baby", text, re.I) or
+                any(alias in compact(text) for alias in aliases)):
+            continue
+        if not promotion(text, url.path) or number in seen:
+            continue
+        if len(seen) >= 8:
+            reports.append(("SSF샵", "상세 조회 한도 도달", 0))
+            break
+        seen.add(number)
+        target = SSF + url.path
+        try:
+            page = read(target)
+        except Exception as exc:
+            reports.append(("SSF샵 " + number, reason(exc), 0))
+            if isinstance(exc, (PermissionError, HTTPError)):
+                break
+            continue
+        if page.fields.get("promtSn") != number:
+            reports.append(("SSF샵 " + number, "기획전 번호 확인 필요", 0))
+            continue
+        title = page.fields.get("title") or text
+        if excluded(title, url.path):
+            continue
+        labels = page.labels | {compact(text.split(",")[0])}
+        selected = {aliases[t] for t in labels if t in aliases}
+        names = [(b, g) for b, g in brands if b in selected]
+        if not names:
+            reports.append(("SSF샵 " + number, "후보 없음 · 등록 브랜드 일치 근거 없음", 0))
+            continue
+        start = end = ""
+        memo = "SSF샵 · 브랜드별 적용 상품과 실제 행사 기간 확인 필요"
+        try:
+            a, z = [datetime.strptime(page.fields[k], "%Y%m%d%H%M%S").replace(tzinfo=KST)
+                    for k in ("applcnBegDt", "applcnEndDt")]
+            if a > z or z < datetime.now(KST):
+                continue
+            start, end = a.date().isoformat(), z.date().isoformat()
+            memo += " · 페이지 설정 " + a.strftime("%m.%d %H:%M") + " ~ " + z.strftime("%m.%d %H:%M")
+        except (KeyError, ValueError):
+            pass
+        items.append(dict(brand=", ".join(b for b, _ in names), grade=names[0][1],
+                          title=audience_title(title)[:150], url=target, start=start, end=end, memo=memo))
+    reports.append(("SSF샵 · 기획전", "후보 발견" if items else "후보 없음 · 할인 근거 부족", len(items)))
+    return items, reports
+
+
+def mall_once(origin, brands):
+    """One KST batch per workspace, public listing and campaign pages only."""
+    today = datetime.now(KST).date().isoformat()
+    ssf = origin == SSF
+    folder, name = (SSF_RUNS, "SSF샵") if ssf else (ELAND_RUNS, "이랜드몰")
+    folder.mkdir(parents=True, exist_ok=True)
+    try:
+        (folder / today).touch(exist_ok=False)
+    except FileExistsError:
+        return [], [(name, "오늘 이미 조회함", 0)]
+    visited = set()
+    stopped = False
+
+    def read(url):
+        nonlocal stopped
+        detail = re.fullmatch(re.escape(ELAND) + r"/p/planshop[?]exhibitionNo=[0-9]{1,20}", url)
+        allowed = detail or url in (ELAND_KIDS, ELAND + "/")
+        if ssf:
+            allowed = url == SSF_LIST or re.fullmatch(re.escape(SSF) + r"/special/[0-9]{1,16}/view", url)
+        if stopped or url in visited or not allowed:
+            raise PermissionError()
+        if visited:
+            time.sleep(3)
+        visited.add(url)
+        try:
+            text = download(url)
+        except HTTPError as error:
+            if error.code in (401, 403, 429, 503):
+                stopped = True
+            raise
+        page = SsfPage() if ssf else ElandPage()
+        page.feed(text)
+        page.close()
+        return page
+
+    try:
+        return ssf_campaigns(read, brands) if ssf else eland_campaigns(read, brands)
+    except Exception as exc:
+        return [], [(name, reason(exc), 0)]
+
+
 def collect_host(group):
     origin, sources = group
     items, reports = [], []
@@ -366,6 +586,9 @@ def collect_host(group):
             count = sum(brand in item["brand"].split(", ") for item in items)
             reports.append((brand + suffix, "후보 발견" if count else status, count))
         return items, reports
+
+    if origin in (ELAND, SSF):
+        return mall_once(origin, sources[SSF_LIST if origin == SSF else ELAND_KIDS])
 
     rules = RobotFileParser()
     stopped = False
@@ -444,11 +667,14 @@ def sources():
     groups = defaultdict(lambda:defaultdict(list))
     for x in catalog():
         if x["grade"] in ("A","B"):
+            if x["brand"] in ELAND_BRANDS:
+                groups[ELAND][ELAND_KIDS].append((x["brand"], x["grade"]))
             for url in dict.fromkeys([x.get("officialUrl", x["url"]), x["url"]]):
                 group = groups["https://"+urlsplit(url).netloc]
                 if url == GOODWEAR_HOME:
                     group[GOODWEAR].append((x["brand"], x["grade"]))
                 group[url].append((x["brand"],x["grade"]))
+    groups[SSF][SSF_LIST] = [(name, grade) for name, (grade, _) in SSF_BRANDS.items()]
     return groups
 
 
@@ -470,11 +696,13 @@ def retain_daily_reports(groups, previous):
     return kept
 
 
-def scan(old):
+def scan(old, *, only_origin=None):
     today = datetime.now(KST).date().isoformat()
     history = {x["id"]:x for x in old["items"] if (not x["end"] or x["end"]>=today) and (date.fromisoformat(today)-date.fromisoformat(x["found"])).days<7}
     reports = []
     groups = sources()
+    if only_origin:
+        groups = {only_origin: groups[only_origin]}
     if old.get("time", "")[:10] == today:
         reports = retain_daily_reports(groups, old.get("reports", []))
     with ThreadPoolExecutor(4) as pool:
@@ -501,7 +729,13 @@ def collect():
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--daily",action="store_true")
+    scope = parser.add_mutually_exclusive_group()
+    scope.add_argument("--ssf-only", action="store_true", help="SSF샵만 검사합니다. 저장 및 발행 없음")
+    scope.add_argument("--eland-only", action="store_true", help="이랜드몰만 검사하고 결과를 출력합니다. 저장 및 발행 없음")
     args = parser.parse_args()
+    if args.eland_only or args.ssf_only:
+        print(json.dumps(scan({"items": []}, only_origin=SSF if args.ssf_only else ELAND), ensure_ascii=False))
+        raise SystemExit
     while True:
         if not args.daily or not FEED.exists() or json.loads(FEED.read_text())["time"][:10]!=datetime.now(KST).date().isoformat():
             collect()

@@ -84,7 +84,10 @@ begin
    if coalesce(row_data->>'brand','')='' or exists(
       select 1 from unnest(string_to_array(row_data->>'brand',', ')) as member(name)
       where not exists(select 1 from kidsdeal.brands b where b.data->>'brand'=member.name
-      and b.data->>'grade' in ('A','B') and b.data->>'grade'=row_data->>'grade'
+      and b.data->>'grade' in ('A','B')
+      and (b.data->>'grade'=row_data->>'grade' or
+           (row_data->>'url' ~ '^https://www[.](elandmall[.]co[.]kr/p/planshop[?]exhibitionNo=[0-9]+|ssfshop[.]com/special/[0-9]+/view)$'
+            and member.name<>split_part(row_data->>'brand',', ',1)))
       and exists(select 1 from unnest(array[coalesce(b.data->>'officialUrl',b.data->>'url')] ||
          string_to_array(coalesce(b.data->>'sellers',''),E'\n')) shop
          where split_part(shop,'/',3)=split_part(row_data->>'url','/',3))))

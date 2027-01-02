@@ -8,9 +8,9 @@ import collect
 class CollectorTests(unittest.TestCase):
     def test_sources(self):
         pairs = [p for group in collect.sources().values() for brands in group.values() for p in brands]
-        self.assertEqual(sorted(g for _,g in set(pairs)), ["A"]*5+["B"]*33)
+        self.assertEqual(sorted(g for _,g in set(pairs)), ["A"]*5+["B"]*38)
 
-        self.assertEqual(len(pairs), 50)
+        self.assertEqual(len(pairs), 72)
         self.assertEqual(len(collect.OFFICIAL), 8)
 
     def test_shared_official_shop(self):
